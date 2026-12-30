@@ -2,6 +2,10 @@
 
 Health Tracker สำหรับติดตามผลตรวจโรคไตเรื้อรังและจักษุกรรม ยึดงานออกแบบปัจจุบันจาก 9AU-PORTFOLIO เป็น Baseline และแยกออกเป็น repo ของตัวเอง
 
+- หน้าเว็บ: https://au1uzv8.github.io/CKD_Lab_Tracker/CKD_Lab_Tracker.html
+- GitHub repo: https://github.com/Au1uzv8/CKD_Lab_Tracker
+- URL หลักของ repo (`/CKD_Lab_Tracker/`) จะพาไปหน้า Health Tracker โดยอัตโนมัติ
+
 สถานะวันที่ 30 ธันวาคม 2026
 
 - หน้าเว็บหลักยังอ่าน Google Sheet แบบ read-only จากแท็บ `LAB` และ `eGFR_Tracker` เหมือน Baseline เดิม
@@ -15,6 +19,7 @@ Health Tracker สำหรับติดตามผลตรวจโรค�
 | ตำแหน่ง | หน้าที่ |
 |---|---|
 | `CKD_Lab_Tracker.html` | หน้าเว็บหลักและแท็บ OCR นำร่อง |
+| `index.html` | ทางเข้าที่พาไป `CKD_Lab_Tracker.html` |
 | `assets/css/CKD_Lab_Tracker.css` | งานออกแบบเดิมและสไตล์ของแท็บ OCR นำร่อง |
 | `assets/js/CKD_Lab_Tracker.js` | โค้ดหน้าเว็บเดิมพร้อมตัวอ่านไฟล์ OCR ที่อนุมัติแล้ว |
 | `assets/data/ckd-data.js` | รายการ LABS/ADV เดิม |

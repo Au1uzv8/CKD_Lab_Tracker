@@ -17,4 +17,5 @@
 - เพิ่มแท็บ OCR นำร่องในหน้าเว็บสำหรับอ่านไฟล์ที่อนุมัติแล้วแบบ read-only
 - เพิ่มชุดทดสอบ synthetic 19 รายการ และตรวจ JavaScript syntax
 - ตรวจหน้าเว็บด้วย Chrome headless: Dashboard เดิมและแท็บ OCR แสดงผลได้
+- เพิ่ม `index.html` และ `.nojekyll` แล้ว Push ขึ้น repo `Au1uzv8/CKD_Lab_Tracker` พร้อมเปิด GitHub Pages
 - ยังไม่มีการเขียน Google Sheet

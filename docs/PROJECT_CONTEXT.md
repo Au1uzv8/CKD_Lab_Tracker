@@ -5,6 +5,7 @@
 วันที่ 30 ธันวาคม 2026
 
 - แยกงาน CKD ออกจาก 9AU-PORTFOLIO มาไว้ที่ repo นี้
+- เผยแพร่ที่ https://au1uzv8.github.io/CKD_Lab_Tracker/CKD_Lab_Tracker.html
 - Baseline คือหน้าเว็บที่ใช้งานจริงก่อนแยก: `CKD_Lab_Tracker.html`, CSS, JS และ `ckd-data.js` ซึ่งตรงกับหน้าเว็บ GitHub Pages เดิม
 - หน้าเว็บยังใช้ Google Sheet ID เดิมและอ่านเฉพาะ `LAB` กับ `eGFR_Tracker` แบบ read-only
 - เพิ่มระบบ OCR นำร่องแบบ Local Inbox ตามแนวทาง SLIP_INBOX แต่ไม่ใช้โค้ดตัวอ่านสลิปการเงิน
