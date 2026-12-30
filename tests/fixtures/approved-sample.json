@@ -1,0 +1,97 @@
+{
+  "schema": "lab-ocr-approved-1",
+  "generated_at": "2026-01-01T00:00:00+00:00",
+  "source": "SYNTHETIC UI FIXTURE — not a real patient record",
+  "records": [
+    {
+      "id": "lab-demo",
+      "date": "2026-01-15",
+      "department": "med",
+      "note": "Synthetic demo record",
+      "items": {
+        "k": 4.2,
+        "na": 140,
+        "egfr": 15.2,
+        "cr": 2.8
+      },
+      "field_meta": {
+        "k": {
+          "value": 4.2,
+          "unit": "mmol/L",
+          "confidence": 0.98,
+          "reviewed": true,
+          "needs_review": false,
+          "ocr_flags": [],
+          "reasons": [],
+          "reference_range": {
+            "low": 3.5,
+            "high": 5.1,
+            "text": "3.5 - 5.1"
+          },
+          "source_files": [
+            "DEMO_SYNTHETIC.jpg"
+          ]
+        },
+        "na": {
+          "value": 140,
+          "unit": "mmol/L",
+          "confidence": 0.97,
+          "reviewed": true,
+          "needs_review": false,
+          "ocr_flags": [],
+          "reasons": [],
+          "reference_range": {
+            "low": 135,
+            "high": 145,
+            "text": "135 - 145"
+          },
+          "source_files": [
+            "DEMO_SYNTHETIC.jpg"
+          ]
+        },
+        "egfr": {
+          "value": 15.2,
+          "unit": "mL/min",
+          "confidence": 0.96,
+          "reviewed": true,
+          "needs_review": false,
+          "ocr_flags": [
+            "outside_app_reference_range"
+          ],
+          "reasons": [
+            "outside_app_reference_range"
+          ],
+          "reference_range": null,
+          "source_files": [
+            "DEMO_SYNTHETIC.jpg"
+          ]
+        },
+        "cr": {
+          "value": 2.8,
+          "unit": "mg/dL",
+          "confidence": 0.95,
+          "reviewed": true,
+          "needs_review": false,
+          "ocr_flags": [
+            "outside_app_reference_range"
+          ],
+          "reasons": [
+            "outside_app_reference_range"
+          ],
+          "reference_range": null,
+          "source_files": [
+            "DEMO_SYNTHETIC.jpg"
+          ]
+        }
+      },
+      "source_files": [
+        "DEMO_SYNTHETIC.jpg"
+      ],
+      "approved_at": "2026-01-01T00:00:00+00:00",
+      "content_fingerprint": "demo-synthetic",
+      "pilot": true,
+      "sheet_synced": false
+    }
+  ],
+  "duplicate_ids_skipped": []
+}

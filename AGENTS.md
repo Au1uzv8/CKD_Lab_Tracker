@@ -1,0 +1,27 @@
+# AGENTS.md — CKD Lab Tracker
+
+Project-level instructions. User-level instructions still apply.
+
+## ขอบเขต
+
+- โปรเจกต์นี้คือ Health Tracker สำหรับ CKD/จักษุกรรม แยกจาก 9AU-PORTFOLIO
+- Baseline ของหน้าเว็บคือ `CKD_Lab_Tracker.html`, CSS, JS และ `ckd-data.js` ใน repo นี้
+- ระบบ OCR รอบนำร่องเป็น Local Inbox (`LAB_INBOX` → `LAB_TOOLS` → `LAB_VALID`)
+- รอบนำร่องนี้ไม่มี Google Sheet write และห้ามเพิ่มโดยไม่ได้รับอนุมัติ
+
+## ข้อห้าม
+
+- ห้าม commit `Source/`, `LAB_INBOX/`, `LAB_VALID/`, `.lab_runtime/`, `assets/data/lab-ocr-approved.js`
+- ห้ามใส่ Token, API URL, Service Account หรือข้อมูลผู้ป่วยจริงใน repo
+- ห้ามใช้ชื่อไฟล์หรือชื่อโฟลเดอร์เป็นวันที่ทางการแพทย์
+- ห้ามอนุมัติ OCR อัตโนมัติจาก Confidence และห้ามเพิ่ม approve-all
+- ห้ามใช้ Token ของ 9AU-PORTFOLIO กับข้อมูลสุขภาพ
+- ห้ามรัน OCR กับภาพจริงแล้วเขียนทับ `LAB` หรือ `eGFR_Tracker`
+
+## การทำงาน
+
+- ใช้ bundled Python/Node ตาม README (PATH ปกติไม่มี)
+- ก่อนแก้โค้ดให้ดู Baseline และข้อห้ามใน `docs/PROJECT_CONTEXT.md`
+- หลังแก้ ให้รัน `unittest`, `node --check` และตรวจหน้าเว็บเมื่อแก้ HTML/CSS/JS
+- อัปเดต `docs/PROJECT_CONTEXT.md`, `docs/REQUIREMENTS.md`, `docs/CHANGELOG.md` เมื่อมี milestone
+- งานค้างของ 9AU-PORTFOLIO ต้องไม่ถูก stage หรือ commit ปนกับงานนี้

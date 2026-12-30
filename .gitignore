@@ -1,0 +1,22 @@
+# Local health data and source material — never commit
+Source/
+LAB_INBOX/
+LAB_VALID/
+LAB_REJECTED/
+.lab_runtime/
+assets/data/lab-ocr-approved.js
+app_db_payload.json
+
+# Secrets and machine-specific configuration
+.env
+.secrets/
+*.token
+*.secret
+
+# Python and OS noise
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db
+

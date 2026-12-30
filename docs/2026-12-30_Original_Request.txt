@@ -1,0 +1,24 @@
+ผมมี Web App ที่พัฒนาไว้ 2 Version ดังนี้
+มีระบบอ่าน OCR
+"D:\#DEV_BOT\CKD\Source\CKD_Lab_with_OCR\CKD_Lab_Tracker.html"
+"D:\#DEV_BOT\CKD\Source\Health Tracker-สายตา.pdf"
+"D:\#DEV_BOT\CKD\Source\Health Tracker-ไต.pdf"
+"D:\#DEV_BOT\CKD\Source\Health Tracker-ไต+สายตา.pdf"
+* มี Context ระบุการทำงานอยู่ภายใน Folder
+"D:\#DEV_BOT\CKD\Source\2026-10-07_Screenshot"
+"D:\#DEV_BOT\CKD\Source\CKD_Lab_with_OCR"
+** เมื่อใช้งานช่วงทดสอบ พบว่า OCR (แบบทั่วไป) ไม่แม่นยำและเกิด Error บ่อย จึงหยุดพักไว้ก่อน
+──────────────────────────────────────
+ไม่มีระบบอ่าน OCR (ปัจจุบัน) ตัดระบบ OCR ออก
+https://au1uzv8.github.io/9AU-PORTFOLIO/CKD_Lab_Tracker.html
+* ใช้การดึงข้อมูลตรงจาก Google Sheet : https://docs.google.com/spreadsheets/d/1SVhucgKI1arsTaalmwzm7YbonxCVMhiFK9aDCE3vJnc/edit?gid=539538560#gid=539538560
+ไฟล์เก็บไว้ที่ "D:\#DEV_BOT\DSH\9AU-PORTFOLIO\CKD_Lab_Tracker.html"
+──────────────────────────────────────
+** สิ่งที่ต้องการ
+1 ให้ยึดถืองานออกแบบปัจจุบันเป็น Baseline และเพิ่มระบบ OCR กลับเข้่ามา โดยใช้ระบบ "ตรวจสลิป จาก SLIP_INBOX เช่นเดียวกับ 9AU-PORTFOLIO"
+เป็นระบบนำร่อง กลับเข้ามา โดย Source : "D:\#DEV_BOT\CKD\Source\2026-10-07_Screenshot" เป็นแหล่งข้อมูลพื้นฐาน เพื่อใช้ในการวิเคราะห์ ปรับปรุง และ พัฒนาต่อไป
+2 ให้ย้ายไฟล์งานที่เกี่ยวข้องทั้งหมดจาก "D:\#DEV_BOT\DSH\9AU-PORTFOLIO\CKD_Lab_Tracker.html" มาที่ Folder ใหม่ "D:\#DEV_BOT\CKD"
+3 ท้ายสุด เมื่อทุกอย่างเสร็จสิ้นเรียบร้อย ให้สร้าง repo ใหม่ + Push และให้ลบของเก่าออก (เพื่อป้องกันความสับสน)
+──────────────────────────────────────
+ให้วิเคราะห์ผลกระทบ , สรุปสิ่งที่จะทำ , ลำดับขั้นตอนแผนงาน ให้ตั้งคำถาม หากมีคำสั่งที่ไม่ชัดเจน รอยืนยัน ก่อนเริ่มครับ
+──────────────────────────────────────
