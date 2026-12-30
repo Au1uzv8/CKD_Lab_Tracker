@@ -18,4 +18,6 @@
 - เพิ่มชุดทดสอบ synthetic 19 รายการ และตรวจ JavaScript syntax
 - ตรวจหน้าเว็บด้วย Chrome headless: Dashboard เดิมและแท็บ OCR แสดงผลได้
 - เพิ่ม `index.html` และ `.nojekyll` แล้ว Push ขึ้น repo `Au1uzv8/CKD_Lab_Tracker` พร้อมเปิด GitHub Pages
+- เปลี่ยน `9AU-PORTFOLIO/CKD_Lab_Tracker.html` เป็น redirect ไปหน้าใหม่ ลบ CSS/JS/`ckd-data.js` เฉพาะ CKD และปรับ `SITE_MAP` โดย commit เฉพาะงาน CKD (commit `fbdbf44`)
+- ตรวจ URL เดิม/ใหม่, Assets ใหม่ 200, Assets CKD เดิม 404 และหน้า Portfolio หลัก 200
 - ยังไม่มีการเขียน Google Sheet

@@ -6,6 +6,8 @@
 
 - แยกงาน CKD ออกจาก 9AU-PORTFOLIO มาไว้ที่ repo นี้
 - เผยแพร่ที่ https://au1uzv8.github.io/CKD_Lab_Tracker/CKD_Lab_Tracker.html
+- หน้า CKD เดิมใน 9AU-PORTFOLIO ถูกเปลี่ยนเป็น redirect และลบ CSS/JS/Dataset เฉพาะ CKD ออกแล้ว โดยยังคง `app-icon.png` ที่ใช้ร่วมกับหน้าอื่น
+- ตรวจแล้วว่า URL เดิมพาไปหน้าใหม่ หน้าใหม่และ Assets ตอบ HTTP 200 ส่วน Assets CKD เดิมตอบ HTTP 404 และหน้า index ของพอร์ตโฟลิโอยังใช้งานได้
 - Baseline คือหน้าเว็บที่ใช้งานจริงก่อนแยก: `CKD_Lab_Tracker.html`, CSS, JS และ `ckd-data.js` ซึ่งตรงกับหน้าเว็บ GitHub Pages เดิม
 - หน้าเว็บยังใช้ Google Sheet ID เดิมและอ่านเฉพาะ `LAB` กับ `eGFR_Tracker` แบบ read-only
 - เพิ่มระบบ OCR นำร่องแบบ Local Inbox ตามแนวทาง SLIP_INBOX แต่ไม่ใช้โค้ดตัวอ่านสลิปการเงิน

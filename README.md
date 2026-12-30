@@ -5,6 +5,7 @@ Health Tracker สำหรับติดตามผลตรวจโรค�
 - หน้าเว็บ: https://au1uzv8.github.io/CKD_Lab_Tracker/CKD_Lab_Tracker.html
 - GitHub repo: https://github.com/Au1uzv8/CKD_Lab_Tracker
 - URL หลักของ repo (`/CKD_Lab_Tracker/`) จะพาไปหน้า Health Tracker โดยอัตโนมัติ
+- URL เดิม `https://au1uzv8.github.io/9AU-PORTFOLIO/CKD_Lab_Tracker.html` ถูกเปลี่ยนเป็น redirect มาที่หน้าใหม่แล้ว
 
 สถานะวันที่ 30 ธันวาคม 2026
 
