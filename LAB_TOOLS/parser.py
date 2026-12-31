@@ -470,12 +470,22 @@ def parse_document(lines: Iterable[Any]) -> dict[str, Any]:
         if len(group) > 1 and all(item.get("box") for item in group):
             group = sorted(group, key=lambda item: min(point[0] for point in item["box"]))
         confidence = min((item["confidence"] for item in group if item["confidence"]), default=0.99)
+        boxes = [item["box"] for item in group if item.get("box")]
+        row_box = None
+        if boxes:
+            xs = [point[0] for box in boxes for point in box]
+            ys = [point[1] for box in boxes for point in box]
+            row_box = [[min(xs), min(ys)], [max(xs), min(ys)], [max(xs), max(ys)], [min(xs), max(ys)]]
+        value_item = next((item for item in reversed(group) if item.get("box")), group[-1])
         visual_rows.append(
             {
                 "index": group[0]["index"],
                 "text": " ".join(item["text"] for item in group),
                 "confidence": confidence,
                 "box": group[0].get("box"),
+                "row_box": row_box,
+                "value_box": value_item.get("box"),
+                "value_text": value_item.get("text", ""),
                 "source_lines": [item["index"] for item in group],
             }
         )
@@ -498,6 +508,9 @@ def parse_document(lines: Iterable[Any]) -> dict[str, Any]:
                             previous["reference_range_source"] = "next_row"
         for candidate in row_candidates:
             candidate["source_box"] = line["box"]
+            candidate["source_row_box"] = line.get("row_box")
+            candidate["source_value_box"] = line.get("value_box")
+            candidate["source_value_text"] = line.get("value_text")
             candidate["source_lines"] = line["source_lines"]
             candidates.append(candidate)
         previous_row_candidates = row_candidates

@@ -24,6 +24,7 @@ from ocr_engine import read_image, sha256_file
 from parser import fingerprint_for, merge_field_candidates, parse_document
 from schema import FIELDS, FIELD_BY_KEY
 from store import default_pending, default_state, load_json, log_line, now_iso, save_json
+from verdict import all_fields_accepted, score_reading, summarize_verdicts
 
 REJECTED = RUNTIME / "rejected.json"
 
@@ -81,10 +82,16 @@ def _refresh_group(group: dict[str, Any]) -> None:
     group["content_fingerprint"] = fingerprint_for(
         group.get("department") or "", group.get("date"), group["items"]
     )
+    if group.get("date") and not group.get("date_ambiguous"):
+        group["group_key"] = "visit:%s:%s" % (group.get("department"), group.get("date"))
+    else:
+        group["group_key"] = "content:%s" % group["content_fingerprint"]
     group["conflict_keys"] = sorted(
         key for key, meta in meta_map.items() if meta.get("conflict_values") or "conflicting_values" in meta.get("reasons", [])
     )
     group["mean_confidence"] = _confidence_summary(group)
+    group["value_verdicts"] = summarize_verdicts(meta_map)
+    group["auto_value_ready"] = all_fields_accepted(meta_map)
     group["updated_at"] = now_iso()
 
 
@@ -211,7 +218,7 @@ def merge_duplicate_groups(pending: dict[str, Any], state: dict[str, Any]) -> in
     return removed
 
 
-def scan_inbox(recheck: bool = False) -> dict[str, Any]:
+def scan_inbox(recheck: bool = False, auto_verdict: bool = True) -> dict[str, Any]:
     """OCR new images and put drafts into a local review queue. No Sheet calls."""
     ensure_dirs()
     state = load_state()
@@ -316,6 +323,12 @@ def scan_inbox(recheck: bool = False) -> dict[str, Any]:
     summary["errors_detail"] = errors[:20]
     save_json(PENDING, pending)
     save_json(STATE, state)
+    if auto_verdict:
+        auto_result = apply_auto_verdicts(reassess=True, auto_approve=True)
+        summary["auto_verdict"] = auto_result
+        summary["pending_groups"] = auto_result["pending_groups_after"]
+        summary["auto_approved_groups"] = len(auto_result["auto_approved_groups"])
+        summary["finished_at"] = now_iso()
     save_json(LAST_SCAN, summary)
     return summary
 
@@ -325,6 +338,224 @@ def find_group(pending: dict[str, Any], record_id: str) -> dict[str, Any] | None
         if group.get("id") == record_id:
             return group
     return None
+
+
+def _set_field_verdict(meta: dict[str, Any], verdict: dict[str, Any]) -> None:
+    meta["context_verdict"] = verdict
+    meta["verdict"] = verdict["verdict"]
+    meta["accepted"] = bool(verdict["accepted"])
+    meta["verdict_score"] = verdict["score"]
+    meta["needs_review"] = not bool(verdict["accepted"])
+
+
+def _reassess_field_from_crops(
+    group: dict[str, Any],
+    key: str,
+    meta: dict[str, Any],
+    parsed_sources: dict[str, dict[str, Any] | None],
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Second-pass crop OCR for one field. Returns (metadata, reassessment info)."""
+    from recheck import recheck_numeric_crop
+
+    field = FIELD_BY_KEY.get(key)
+    if field is None:
+        return meta, None
+    attempts: list[dict[str, Any]] = []
+    usable: list[dict[str, Any]] = []
+    for name in group.get("source_files", []):
+        path = INBOX / name
+        parsed = parsed_sources.get(name)
+        if parsed is None:
+            continue
+        candidate = parsed.get("field_meta", {}).get(key)
+        if not candidate:
+            continue
+        result = recheck_numeric_crop(
+            path,
+            candidate.get("source_value_box"),
+            field,
+            reference_range=candidate.get("reference_range") or meta.get("reference_range"),
+        )
+        if not result.get("ok") or not result.get("candidate"):
+            attempts.append({"file": name, "error": result.get("error")})
+            continue
+        crop = result["candidate"]
+        if not crop.get("valid_scale") or not crop.get("decimal_ok"):
+            attempts.append({"file": name, "rejected": crop.get("value"), "raw_ocr": result.get("raw_ocr", "")})
+            continue
+        attempt = {
+            "file": name,
+            "value": crop.get("value"),
+            "raw_ocr": result.get("raw_ocr", ""),
+            "selection_score": crop.get("selection_score"),
+            "confidence": result.get("confidence"),
+            "ambiguous": result.get("ambiguous"),
+            "candidate": crop,
+        }
+        attempts.append({k: v for k, v in attempt.items() if k != "candidate"})
+        if not result.get("ambiguous"):
+            usable.append(attempt)
+    if not usable:
+        return meta, {"attempts": attempts[:8], "accepted": False, "reason": "no_unambiguous_crop"}
+    distinct_crop_values = {round(float(item["value"]), 6) for item in usable}
+    if len(distinct_crop_values) > 1:
+        return meta, {
+            "attempts": attempts[:8],
+            "accepted": False,
+            "reason": "conflicting_crop_values",
+            "distinct_values": sorted(distinct_crop_values),
+        }
+    usable.sort(
+        key=lambda item: (float(item.get("selection_score", 0)), float(item.get("confidence", 0))),
+        reverse=True,
+    )
+    best = usable[0]
+    old_snapshot = {
+        "value": meta.get("value"),
+        "raw_token": meta.get("raw_token"),
+        "repaired_token": meta.get("repaired_token"),
+        "confidence": meta.get("confidence"),
+        "reasons": list(meta.get("reasons") or []),
+    }
+    same = abs(float(best["value"]) - float(meta.get("value", 0))) < 1e-9
+    new_meta = dict(meta)
+    new_meta.pop("conflict_values", None)
+    new_meta.update(
+        {
+            "value": best["value"],
+            "raw_value": best["candidate"].get("value", best["value"]),
+            "raw_token": best["candidate"].get("raw_token", old_snapshot["raw_token"]),
+            "repaired_token": best["candidate"].get("repaired_token")
+            or ("%.6g" % float(best["value"])),
+            "confidence": float(best.get("confidence") or meta.get("confidence") or 0),
+            "reasons": list(best["candidate"].get("reasons") or []),
+            "source_value_box": meta.get("source_value_box"),
+            "reassessment": {
+                "source": "crop-recheck-v1",
+                "before": old_snapshot,
+                "after": {
+                    "value": best["value"],
+                    "raw_ocr": best.get("raw_ocr"),
+                    "raw_token": best["candidate"].get("raw_token"),
+                    "repaired_token": best["candidate"].get("repaired_token"),
+                    "reasons": best["candidate"].get("reasons", []),
+                    "selection_score": best.get("selection_score"),
+                    "contrast": "same" if same else "changed",
+                },
+                "attempts": attempts[:8],
+            },
+        }
+    )
+    return new_meta, new_meta["reassessment"]
+
+
+def apply_auto_verdicts(*, reassess: bool = True, auto_approve: bool = True) -> dict[str, Any]:
+    """Score pending fields with context, reassess weak readings, then auto-approve ready visits.
+
+    No Google Sheet write exists here. Groups without a clear medical date remain
+    pending even when all their values pass; the date is a separate required fact.
+    """
+    ensure_dirs()
+    pending = load_pending()
+    stats = {
+        "fields_scored": 0,
+        "fields_reassessed": 0,
+        "fields_changed": 0,
+        "auto_accepted_fields": 0,
+        "unresolved_fields": 0,
+        "auto_approved_groups": [],
+        "unresolved_groups": [],
+        "date_waiting_groups": [],
+        "auto_approval_errors": [],
+    }
+    for group in pending.get("groups", []):
+        meta_map = group.setdefault("field_meta", {})
+        parsed_sources: dict[str, dict[str, Any] | None] = {}
+        if reassess and any(not m.get("accepted", False) for m in meta_map.values()):
+            for name in group.get("source_files", []):
+                path = INBOX / name
+                if not path.exists():
+                    parsed_sources[name] = None
+                    continue
+                try:
+                    doc = read_image(path)
+                    parsed_sources[name] = parse_document(doc.get("lines", []))
+                except Exception:
+                    parsed_sources[name] = None
+
+        for key, meta in list(meta_map.items()):
+            field = FIELD_BY_KEY.get(key)
+            if field is None:
+                continue
+            verdict = score_reading(field, meta)
+            stats["fields_scored"] += 1
+            if reassess and not verdict["accepted"]:
+                new_meta, reassessment = _reassess_field_from_crops(group, key, meta, parsed_sources)
+                if reassessment is not None:
+                    stats["fields_reassessed"] += 1
+                    if abs(float(new_meta.get("value", 0)) - float(meta.get("value", 0))) >= 1e-9:
+                        stats["fields_changed"] += 1
+                    meta_map[key] = new_meta
+                    meta = new_meta
+                    meta.setdefault("reassessment", reassessment)
+                    if reassessment.get("after"):
+                        verdict = score_reading(field, meta, confirmed=True)
+                    else:
+                        verdict = score_reading(field, meta)
+                else:
+                    verdict = score_reading(field, meta)
+            if not verdict["accepted"] and reassess:
+                verdict["verdict"] = "UNRESOLVED"
+            _set_field_verdict(meta, verdict)
+            if verdict["accepted"]:
+                stats["auto_accepted_fields"] += 1
+            else:
+                stats["unresolved_fields"] += 1
+
+        _refresh_group(group)
+        all_ok = bool(meta_map) and all(m.get("accepted") for m in meta_map.values())
+        if all_ok:
+            if group.get("date") and not group.get("date_needs_review"):
+                pass
+            else:
+                stats["date_waiting_groups"].append(group.get("id"))
+        else:
+            stats["unresolved_groups"].append(group.get("id"))
+
+    save_json(PENDING, pending)
+
+    if auto_approve:
+        # Re-read the saved pending file inside approve_group for each visit.
+        for group in pending.get("groups", []):
+            if not (group.get("auto_value_ready") and group.get("date") and not group.get("date_needs_review")):
+                continue
+            try:
+                result = approve_group(
+                    group["id"],
+                    note="Auto verdict: all fields accepted by context-verdict-v2",
+                    approved_by="auto-context-verdict-v2",
+                    approval_mode="auto",
+                )
+                stats["auto_approved_groups"].append(
+                    {"id": group["id"], "moved": len(result["move"]["moved"])}
+                )
+            except ValueError as exc:
+                stats["auto_approval_errors"].append({"id": group.get("id"), "error": str(exc)})
+    # Remove IDs that were auto-approved from waiting/unresolved summaries.
+    approved_ids = {item["id"] for item in stats["auto_approved_groups"]}
+    stats["date_waiting_groups"] = [x for x in stats["date_waiting_groups"] if x not in approved_ids]
+    stats["unresolved_groups"] = [x for x in stats["unresolved_groups"] if x not in approved_ids]
+    stats["pending_groups_after"] = len(load_pending().get("groups", []))
+    stats["approved_groups_after"] = len(load_approved())
+    log_line(
+        "AUTO_VERDICT scored=%d reassessed=%d changed=%d accepted=%d unresolved=%d auto_approved=%d pending=%d"
+        % (
+            stats["fields_scored"], stats["fields_reassessed"], stats["fields_changed"],
+            stats["auto_accepted_fields"], stats["unresolved_fields"],
+            len(stats["auto_approved_groups"]), stats["pending_groups_after"],
+        )
+    )
+    return stats
 
 
 def _update_state_for_group(state: dict[str, Any], group: dict[str, Any], status: str) -> None:
@@ -372,7 +603,13 @@ def move_files_for_group(group: dict[str, Any], state: dict[str, Any]) -> dict[s
     return {"moved": moved, "skipped": skipped, "missing": missing}
 
 
-def approve_group(record_id: str, note: str = "") -> dict[str, Any]:
+def approve_group(
+    record_id: str,
+    note: str = "",
+    *,
+    approved_by: str = "local-reviewer",
+    approval_mode: str = "manual",
+) -> dict[str, Any]:
     pending = load_pending()
     state = load_state()
     approved = load_approved()
@@ -399,7 +636,8 @@ def approve_group(record_id: str, note: str = "") -> dict[str, Any]:
 
     group["status"] = "APPROVED"
     group["approved_at"] = now_iso()
-    group["approved_by"] = "local-reviewer"
+    group["approved_by"] = approved_by
+    group["approval_mode"] = approval_mode
     group["review_note"] = note or group.get("review_note") or ""
     _update_state_for_group(state, group, "APPROVED")
     approved.append(group)
@@ -500,6 +738,10 @@ def publish_approved() -> dict[str, Any]:
                 "confidence": meta.get("confidence"),
                 "reviewed": True,
                 "needs_review": False,
+                "verdict": meta.get("verdict"),
+                "score": meta.get("verdict_score"),
+                "verdict_version": (meta.get("context_verdict") or {}).get("verdict_version"),
+                "unresolved": (meta.get("context_verdict") or {}).get("unresolved", []),
                 "ocr_flags": meta.get("reasons", []),
                 "reasons": meta.get("reasons", []),
                 "reference_range": meta.get("reference_range"),
@@ -515,6 +757,8 @@ def publish_approved() -> dict[str, Any]:
                 "field_meta": meta_out,
                 "source_files": group.get("source_files", []),
                 "approved_at": group.get("approved_at"),
+                "approved_by": group.get("approved_by"),
+                "approval_mode": group.get("approval_mode", "manual"),
                 "content_fingerprint": group.get("content_fingerprint"),
                 "pilot": True,
                 "sheet_synced": False,

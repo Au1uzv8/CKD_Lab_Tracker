@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 2026-12-31 — Context Verdict v2 และ Auto Approve
+
+- เพิ่ม `anchors.py` เก็บ Hospital Context ของโรงพยาบาลภูมิพล, External Anchors, จำนวนทศนิยมที่รองรับ และแหล่งอ้างอิง
+- เพิ่ม `verdict.py` ให้คะแนน `OCR 0.35 + Decimal 0.35 + Scale 0.10 + Source Reference 0.10 + Binding 0.10`
+- แยก Clinical Flag ออกจาก OCR Accuracy แล้ว; ค่าที่ผิดปกติแต่ชัดเจนไม่ถูกลดคะแนน
+- เพิ่ม `recheck.py` สำหรับ Crop เฉพาะช่องค่ามาอ่านซ้ำด้วย OpenThai OCR และประเมินใหม่
+- รองรับ O→0, o→0, I/l→1 และ S→5 ตามบริบทของ numeric token โดยไม่เหมารวมตัวอักษรท้ายค่า
+- เพิ่ม Auto Verdict และ Auto Approve กลุ่มที่ทุกค่าผ่านกับวันที่ชัดเจน
+- ลบการบังคับให้มนุษย์ตรวจทุกค่า; เหลือ `UNRESOLVED` เฉพาะข้อขัดแย้งจริง
+- ปรับ `lab_scan.py`, `lab_review.py` และหน้าเว็บให้แสดง Verdict/Crop Reassessment
+- ประเมิน Draft 92 ค่า: `AUTO_ACCEPT` 92, Crop Recheck 4, แก้ค่า 1, Auto Approve 5 กลุ่ม, รอวันที่ 24 กลุ่ม
+- เพิ่มชุดทดสอบ Synthetic รวมเป็น 31 รายการ
+- ยังไม่มีการเขียน Google Sheet
+
 ## 2026-12-30 — แยก repo และเพิ่ม OCR นำร่อง
 
 - คัดลอก Baseline 4 ไฟล์หลักและ `app-icon.png` จาก 9AU-PORTFOLIO โดยยืนยัน SHA-256 ตรงกัน

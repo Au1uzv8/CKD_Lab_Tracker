@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from parser import range_status  # noqa: E402
 from schema import FIELD_BY_KEY, FIELDS  # noqa: E402
 from workflow import (  # noqa: E402
+    apply_auto_verdicts,
     approve_group,
     load_approved,
     load_pending,
@@ -39,10 +40,13 @@ def _flags(group: dict) -> str:
         flags.append("date-review")
     if group.get("conflict_keys"):
         flags.append("conflict")
+    verdicts = group.get("value_verdicts") or {}
+    if verdicts.get("UNRESOLVED", 0) or verdicts.get("REASSESS", 0):
+        flags.append("value-unresolved")
     if "field_needs_review" in group.get("needs_review_reasons", []):
         flags.append("field-review")
     if not flags:
-        flags.append("ocr-confirm")
+        flags.append("auto-values")
     return ",".join(flags)
 
 
@@ -65,8 +69,8 @@ def list_groups() -> int:
                 group.get("mean_confidence") if group.get("mean_confidence") is not None else "-",
                 _flags(group),
             ))
-    print("\nคำสั่ง: --show ID | --set-date ID YYYY-MM-DD | --approve ID [--note ...] | --reject ID [--note ...] | --publish")
-    print("ทุกค่าที่อ่านได้ต้องได้รับการยืนยันก่อนอนุมัติ และยังไม่มีการเขียน Google Sheet")
+    print("\nคำสั่ง: --show ID | --rescore | --set-date ID YYYY-MM-DD | --approve ID [--note ...] | --reject ID [--note ...] | --publish")
+    print("ค่าที่ผ่าน Context Verdict จะไม่รอตรวจค่าโดยมนุษย์ · รายการที่ไม่มีวันที่จะค้างเพื่อกำหนดวันที่ · ไม่มีการเขียน Google Sheet")
     return 0
 
 
@@ -97,15 +101,16 @@ def show_group(record_id: str) -> int:
     if len(group.get("source_files", [])) > 12:
         print("  ... อีก %d ไฟล์" % (len(group["source_files"]) - 12))
     print("\nค่าที่อ่านได้ (ยังไม่ใช่ข้อมูลที่อนุมัติ):")
-    print("%-10s %-34s %10s %8s %-7s %s" % ("KEY", "ITEM", "VALUE", "CONF", "FLAG", "REASONS"))
+    print("%-10s %-32s %10s %8s %-11s %6s %s" % ("KEY", "ITEM", "VALUE", "CONF", "VERDICT", "SCORE", "REASONS"))
     for key in sorted(group.get("items", {})):
         field = FIELD_BY_KEY.get(key)
         meta = group.get("field_meta", {}).get(key, {})
         flag = meta.get("status") or (range_status(field, float(meta.get("value"))) if field else "")
         reasons = ",".join(meta.get("reasons", [])) or "-"
-        print("%-10s %-34s %10s %8.3f %-7s %s" % (
+        print("%-10s %-32s %10s %8.3f %-11s %6s %s" % (
             key, (field.en if field else key)[:34], meta.get("value", ""),
-            float(meta.get("confidence", 0) or 0), flag, reasons
+            float(meta.get("confidence", 0) or 0), meta.get("verdict") or "-",
+            meta.get("verdict_score", "-"), reasons
         ))
     references = []
     for key, meta in group.get("field_meta", {}).items():
@@ -134,6 +139,7 @@ def main() -> int:
         pass
     parser = argparse.ArgumentParser(description="ตรวจ/อนุมัติ OCR นำร่องบนเครื่อง (ไม่มี Google Sheet write)")
     parser.add_argument("--show", metavar="ID", help="แสดงรายละเอียดรายการ")
+    parser.add_argument("--rescore", action="store_true", help="ให้คะแนนบริบท/ประเมินซ้ำและ Auto Verdict รายการที่พร้อม")
     parser.add_argument("--set-date", nargs=2, metavar=("ID", "YYYY-MM-DD"), help="กำหนดวันที่ตรวจจากคนตรวจ")
     parser.add_argument("--approve", metavar="ID", help="อนุมัติและย้ายภาพเข้า LAB_VALID")
     parser.add_argument("--reject", metavar="ID", help="ปฏิเสธรายการ ภาพจะค้างใน LAB_INBOX")
@@ -143,9 +149,30 @@ def main() -> int:
     try:
         if args.show:
             return show_group(args.show)
+        if args.rescore:
+            stats = apply_auto_verdicts(reassess=True, auto_approve=True)
+            print("ประเมินบริบท %d ค่า · ประเมินซ้ำด้วย Crop OCR %d ค่า · เปลี่ยนค่าจากหลักฐานใหม่ %d ค่า"
+                  % (stats["fields_scored"], stats["fields_reassessed"], stats["fields_changed"]))
+            print("Auto Verdict ผ่าน %d ค่า · unresolved %d ค่า · อนุมัติอัตโนมัติ %d กลุ่ม · รอวันที่ %d กลุ่ม · คิวคงเหลือ %d กลุ่ม"
+                  % (stats["auto_accepted_fields"], stats["unresolved_fields"], len(stats["auto_approved_groups"]),
+                     len(stats["date_waiting_groups"]), stats["pending_groups_after"]))
+            if stats["unresolved_groups"]:
+                print("ต้องประเมินเพิ่ม:", ", ".join(stats["unresolved_groups"]))
+            if stats["auto_approval_errors"]:
+                for item in stats["auto_approval_errors"]:
+                    print("Auto-approve error", item.get("id"), "-", item.get("error"))
+            print("ไม่มีการเขียน Google Sheet")
+            return 0
         if args.set_date:
             group = set_group_date(args.set_date[0], args.set_date[1])
-            print("กำหนดวันที่ %s = %s แล้ว กรุณาตรวจค่าก่อนอนุมัติ" % (group["id"], group["date"]))
+            stats = apply_auto_verdicts(reassess=True, auto_approve=True)
+            still_pending = any(item.get("id") == group["id"] for item in load_pending().get("groups", []))
+            if still_pending:
+                print("กำหนดวันที่ %s = %s แล้ว · ค่ายังไม่ผ่านหรือมีข้อขัดแย้ง ต้องประเมินเพิ่ม" % (group["id"], group["date"]))
+            else:
+                print("กำหนดวันที่ %s = %s แล้ว · ผ่าน Auto Verdict และอนุมัติอัตโนมัติแล้ว" % (group["id"], group["date"]))
+            print("Auto Verdict รอบนี้: ผ่าน %d ค่า · unresolved %d ค่า · อนุมัติอัตโนมัติ %d กลุ่ม"
+                  % (stats["auto_accepted_fields"], stats["unresolved_fields"], len(stats["auto_approved_groups"])))
             return 0
         if args.approve:
             result = approve_group(args.approve, note=args.note)

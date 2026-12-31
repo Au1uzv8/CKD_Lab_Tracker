@@ -1438,7 +1438,7 @@ function renderOCR(){
   ocrSetStatus(ocrLabel('ยังไม่ได้โหลดไฟล์ OCR ที่อนุมัติแล้ว','No approved OCR file is loaded.'),false);
   return;
  }
- var recs=OCR_PILOT_DATA.records.slice(),fields=0,i,j,k,r,meta,keys;
+ var recs=OCR_PILOT_DATA.records.slice(),fields=0,i,j,k,r,meta,keys,autoCount=0;
  if(!recs.length){
   sum.innerHTML='<div class="card"><h3>'+ocrLabel('ยังไม่มีรายการที่อนุมัติ','No approved records yet')+'</h3><p class="sub">'+ocrLabel('ไฟล์ถูกอ่านสำเร็จ แต่ยังไม่มีรายการที่ผ่านการอนุมัติจาก LAB_TOOLS','The file loaded successfully, but it contains no records approved with LAB_TOOLS.')+'</p></div>';
   list.innerHTML='';
@@ -1450,30 +1450,38 @@ function renderOCR(){
   if(da===db)return String(a.id||'').localeCompare(String(b.id||''));
   return da<db?1:(da>db?-1:0);
  });
- for(i=0;i<recs.length;i++){fields+=ocrKeysOf(recs[i]).length;}
+ for(i=0;i<recs.length;i++){
+  fields+=ocrKeysOf(recs[i]).length;
+  if(recs[i].approval_mode==='auto'||recs[i].approved_by==='auto-context-verdict-v2')autoCount++;
+ }
  var dates=recs.map(function(x){return String(x.date||'');}).filter(Boolean).sort();
  var range=dates.length?(dTxt(dates[0])+(dates.length>1?' – '+dTxt(dates[dates.length-1]):'')):'-';
- var badge=ocrLabel('อนุมัติบนเครื่องแล้ว','Locally approved');
+ var badge=autoCount===recs.length?ocrLabel('ผ่าน Auto Verdict','Auto verdict'):ocrLabel('อนุมัติบนเครื่องแล้ว','Locally approved');
  sum.innerHTML='<div class="card"><h3>'+ocrLabel('สรุปรายการที่อนุมัติแล้ว','Approved record summary')+'</h3>'+
   '<div class="grid g3"><div class="card ckd-card"><div class="sub">'+ocrLabel('รายการ','Records')+'</div><div class="num ckd-fs24">'+recs.length+'</div></div>'+
-  '<div class="card ckd-card"><div class="sub">'+ocrLabel('ค่าที่ตรวจแล้ว','Reviewed values')+'</div><div class="num ckd-fs24">'+fields+'</div></div>'+
+  '<div class="card ckd-card"><div class="sub">'+ocrLabel('ค่าที่ผ่าน Verdict','Verified values')+'</div><div class="num ckd-fs24">'+fields+'</div></div>'+
   '<div class="card ckd-card"><div class="sub">'+ocrLabel('ช่วงวันที่','Date range')+'</div><div class="ckd-fs14">'+esc(range)+'</div></div></div>'+
   '<small class="note">'+ocrLabel('สร้างจากไฟล์ ','Generated from ')+esc(OCR_PILOT_DATA.generated_at||'-')+' · '+esc(OCR_PILOT_DATA.schema||'')+' · '+esc(badge)+' · '+ocrLabel('ข้อมูลนี้ไม่ถูกบันทึกเข้า Google Sheet หรือ localStorage','These records are not saved to Google Sheet or localStorage')+'</small></div>';
  var h='';
  for(i=0;i<recs.length;i++){
   r=recs[i];meta=r.field_meta||{};keys=ocrKeysOf(r);
   var deptTxt=(r.department==='eye')?t('deptEye'):((r.department==='med')?t('deptMed'):String(r.department||'-'));
+  var recAuto=(r.approval_mode==='auto'||r.approved_by==='auto-context-verdict-v2');
+  var recBadge=recAuto?ocrLabel('ผ่าน Auto Verdict','Auto verdict'):ocrLabel('อนุมัติบนเครื่องแล้ว','Locally approved');
   h+='<div class="ocr-record"><div class="ocr-record-head">'+
    '<div><div class="ocr-record-date">'+(r.date?esc(dTxt(String(r.date))):'-')+'</div>'+
    '<div class="ocr-record-meta">'+esc(r.id||'-')+' · '+esc(deptTxt)+'</div></div>'+
-   '<div class="spacer"></div><span class="badge">'+esc(badge)+'</span></div>';
-  h+='<div class="scroll"><table class="ocr-table"><tr><th>'+t('item')+'</th><th>'+t('value')+'</th><th>'+ocrLabel('หน่วย','Unit')+'</th><th>'+t('ref')+'</th><th>OCR conf.</th></tr>';
+   '<div class="spacer"></div><span class="badge">'+esc(recBadge)+'</span></div>';
+  h+='<div class="scroll"><table class="ocr-table"><tr><th>'+t('item')+'</th><th>'+t('value')+'</th><th>'+ocrLabel('หน่วย','Unit')+'</th><th>'+t('ref')+'</th><th>OCR conf.</th><th>Context verdict</th></tr>';
   for(j=0;j<keys.length;j++){
    k=keys[j];var f=LM[k]||null,m=meta[k]||{},val=r.items[k];
    var valTxt=(f&&typeof val==='number'&&!isNaN(val))?fmtL(k,val):esc(String(val===null||val===undefined?'-':val));
    var confTxt=(typeof m.confidence==='number'&&isFinite(m.confidence))?Math.round(m.confidence*100)+'%':'-';
    var flags=(m.ocr_flags||[]).join(', ');
-   h+='<tr><td>'+esc(f?nm(f):k)+'</td><td class="num">'+valTxt+'</td><td>'+esc(f?f.u:(m.unit||''))+'</td><td>'+esc(ocrReferenceText(m,f))+'</td><td>'+esc(confTxt)+(flags?'<div class="ocr-flags">'+esc(flags)+'</div>':'')+'</td></tr>';
+   var verdictTxt='-';
+   if(m.verdict){verdictTxt=String(m.verdict);if(typeof m.score==='number'&&isFinite(m.score))verdictTxt+=' · '+Number(m.score).toFixed(2);}
+   var unresolvedTxt=(m.unresolved||[]).join(', ');
+   h+='<tr><td>'+esc(f?nm(f):k)+'</td><td class="num">'+valTxt+'</td><td>'+esc(f?f.u:(m.unit||''))+'</td><td>'+esc(ocrReferenceText(m,f))+'</td><td>'+esc(confTxt)+(flags?'<div class="ocr-flags">'+esc(flags)+'</div>':'')+'</td><td>'+esc(verdictTxt)+(unresolvedTxt?'<div class="ocr-flags">'+esc(unresolvedTxt)+'</div>':'')+'</td></tr>';
   }
   h+='</table></div>';
   if(r.note)h+='<div class="sub ckd-mt8">'+esc(String(r.note))+'</div>';

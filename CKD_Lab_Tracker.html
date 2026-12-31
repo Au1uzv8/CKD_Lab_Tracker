@@ -117,12 +117,12 @@
 <section class="view" id="v-ocr">
   <div class="card ocr-hero">
     <div class="hrow"><h3 class="ckd-cyan-m0" data-i18n="ocrT">OCR นำร่อง · ห้องตรวจบนเครื่อง</h3><span class="badge">Local Inbox</span><div class="spacer"></div><span class="badge">ยังไม่เขียน Google Sheet</span></div>
-    <p class="sub">ภาพผลตรวจจะถูกอ่านในโฟลเดอร์ <b>LAB_INBOX</b> บนเครื่องนี้ ผ่าน <b>LAB_TOOLS</b> แล้วรอคนตรวจและอนุมัติก่อน หน้าเว็บนี้ทำหน้าที่เพียงอ่านไฟล์ที่อนุมัติแล้วมาแสดง ไม่ได้บันทึกเข้า Google Sheet หรือ localStorage</p>
+    <p class="sub">ภาพผลตรวจจะถูกอ่านในโฟลเดอร์ <b>LAB_INBOX</b> แล้วให้คะแนนบริบทอัตโนมัติจากหน่วยและ Reference Range ของโรงพยาบาล โดยตรวจซ้ำด้วย Crop OCR เมื่อจุดทศนิยมหรือตัวเลขยังไม่ชัด ค่าที่ผ่านเกณฑ์จะไม่รอตรวจโดยมนุษย์ หน้าเว็บนี้อ่านเฉพาะไฟล์ที่อนุมัติแล้วและไม่บันทึกเข้า Google Sheet หรือ localStorage</p>
     <div class="ocr-pipeline">
       <div class="ocr-step"><b>1 · Inbox</b><span>วางภาพไว้ใน LAB_INBOX</span></div>
       <div class="ocr-step"><b>2 · Scan</b><span>OCR + ตรวจรูปแบบ + กันซ้ำ</span></div>
-      <div class="ocr-step"><b>3 · Review</b><span>คนตรวจวันที่และตัวเลขทุกค่า</span></div>
-      <div class="ocr-step"><b>4 · Publish</b><span>ส่งออกเฉพาะที่อนุมัติเป็น JSON/CSV</span></div>
+      <div class="ocr-step"><b>3 · Verdict</b><span>ให้คะแนนบริบท + ประเมินจุดทศนิยมซ้ำอัตโนมัติ</span></div>
+      <div class="ocr-step"><b>4 · Publish</b><span>ส่งออกเฉพาะที่ผ่าน Verdict เป็น JSON/CSV</span></div>
     </div>
     <small class="note">ไฟล์ภาพ ไฟล์ OCR และไฟล์ที่ส่งออกถูก .gitignore ไม่ได้ถูก push ขึ้น GitHub · ระบบนี้ไม่มีการเขียนกลับไปยังชีต LAB หรือ eGFR_Tracker</small>
   </div>

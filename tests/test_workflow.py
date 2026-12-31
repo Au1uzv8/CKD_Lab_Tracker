@@ -43,6 +43,19 @@ def ocr_for_name(name: str) -> dict:
     return {"lines": lines, "seconds": 0.01, "engine": config.ENGINE_NAME}
 
 
+def ocr_usg_ambiguous() -> dict:
+    return {
+        "lines": [
+            line("วันที่รายงานผล 13 มกราคม 2569", 0),
+            line("Specific Gravity", 1, 10, 0.97),
+            line("1.o015", 1, 300, 0.836),
+            line("ค่าอ้างอิง [ 1.003 - 1.03 ]", 2, 200, 0.91),
+        ],
+        "seconds": 0.01,
+        "engine": config.ENGINE_NAME,
+    }
+
+
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
         # Reset only this test's temporary runtime. Never touch the real project data.
@@ -55,7 +68,7 @@ class WorkflowTests(unittest.TestCase):
         for name, payload in {"a.jpg": b"image-a", "b.jpg": b"image-b", "c.jpg": b"image-c"}.items():
             (config.INBOX / name).write_bytes(payload)
         with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
-            summary = workflow.scan_inbox()
+            summary = workflow.scan_inbox(auto_verdict=False)
         self.assertEqual(summary["with_fields"], 3)
         self.assertEqual(summary["errors"], 0)
         pending = workflow.load_pending()
@@ -94,7 +107,7 @@ class WorkflowTests(unittest.TestCase):
         (config.INBOX / "a.jpg").write_bytes(b"image-a")
         (config.INBOX / "b.jpg").write_bytes(b"image-b")
         with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
-            workflow.scan_inbox()
+            workflow.scan_inbox(auto_verdict=False)
         group = [g for g in workflow.load_pending()["groups"] if g.get("date") == "2026-08-25"][0]
         workflow.reject_group(group["id"], note="synthetic rejection")
         self.assertTrue((config.INBOX / "a.jpg").exists())
@@ -109,7 +122,7 @@ class WorkflowTests(unittest.TestCase):
         for name, payload in {"a.jpg": b"image-a", "b.jpg": b"image-b"}.items():
             (config.INBOX / name).write_bytes(payload)
         with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
-            workflow.scan_inbox()
+            workflow.scan_inbox(auto_verdict=False)
         group = [g for g in workflow.load_pending()["groups"] if g.get("date") == "2026-08-25"][0]
         workflow.approve_group(group["id"])
         approved = workflow.load_approved()
@@ -120,6 +133,83 @@ class WorkflowTests(unittest.TestCase):
         published = workflow.publish_approved()
         self.assertEqual(published["records"], 1)
         self.assertEqual(published["duplicates_skipped"], ["lab-dup"])
+
+    def test_auto_verdict_approves_ready_visit_and_waits_for_missing_date(self):
+        for name, payload in {"a.jpg": b"image-a", "b.jpg": b"image-b", "c.jpg": b"image-c"}.items():
+            (config.INBOX / name).write_bytes(payload)
+        with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
+            summary = workflow.scan_inbox()
+        auto = summary["auto_verdict"]
+        self.assertEqual(len(auto["auto_approved_groups"]), 1)
+        self.assertEqual(auto["unresolved_fields"], 0)
+        self.assertEqual(auto["date_waiting_groups"], ["lab-002"])
+        pending = workflow.load_pending()
+        self.assertEqual(len(pending["groups"]), 1)
+        waiting = pending["groups"][0]
+        self.assertIsNone(waiting["date"])
+        self.assertTrue(waiting["auto_value_ready"])
+        self.assertEqual(waiting["value_verdicts"]["AUTO_ACCEPT"], 2)
+        self.assertTrue((config.VALID / "a.jpg").exists())
+        self.assertTrue((config.VALID / "b.jpg").exists())
+        self.assertTrue((config.INBOX / "c.jpg").exists())
+        self.assertEqual(len(workflow.load_approved()), 1)
+
+    def test_context_verdict_reassesses_suspect_decimal_with_crop_ocr(self):
+        (config.INBOX / "a.jpg").write_bytes(b"image-a")
+        crop_result = {
+            "ok": True,
+            "ambiguous": False,
+            "confidence": 0.96,
+            "raw_ocr": "1.O15",
+            "candidate": {
+                "value": 1.015, "raw_token": "1.O15", "repaired_token": "1.015",
+                "reasons": ["ocr_digit_repaired"], "valid_scale": True,
+                "decimal_ok": True, "selection_score": 3.1,
+            },
+        }
+        with patch.object(workflow, "read_image", return_value=ocr_usg_ambiguous()):
+            workflow.scan_inbox(auto_verdict=False)
+            first = workflow.load_pending()["groups"][0]["field_meta"]["usg"]["value"]
+            self.assertEqual(first, 1.0015)
+            with patch("recheck.recheck_numeric_crop", return_value=crop_result):
+                stats = workflow.apply_auto_verdicts(reassess=True, auto_approve=False)
+        self.assertEqual(stats["fields_reassessed"], 1)
+        self.assertEqual(stats["fields_changed"], 1)
+        group = workflow.load_pending()["groups"][0]
+        self.assertEqual(group["field_meta"]["usg"]["value"], 1.015)
+        self.assertEqual(group["field_meta"]["usg"]["verdict"], "AUTO_ACCEPT")
+        self.assertTrue(group["auto_value_ready"])
+        self.assertEqual(group["field_meta"]["usg"]["reassessment"]["after"]["raw_ocr"], "1.O15")
+
+    def test_conflicting_series_is_reassessed_and_stays_unresolved_if_crops_disagree(self):
+        (config.INBOX / "a.jpg").write_bytes(b"image-a")
+        (config.INBOX / "b.jpg").write_bytes(b"image-b")
+        group = {"source_files": ["a.jpg", "b.jpg"]}
+        meta = {
+            "value": 1.007, "raw_token": "1.o07", "repaired_token": "1.007",
+            "confidence": 0.80, "reasons": ["conflicting_values"],
+            "conflict_values": [1.007, 1.07], "reference_range": None,
+        }
+        box = [[300.0, 100.0], [400.0, 100.0], [400.0, 120.0], [300.0, 120.0]]
+        parsed_sources = {
+            "a.jpg": {"field_meta": {"usg": {"source_value_box": box}}},
+            "b.jpg": {"field_meta": {"usg": {"source_value_box": box}}},
+        }
+        def crop(value):
+            return {
+                "ok": True, "ambiguous": False, "confidence": 0.95, "raw_ocr": str(value),
+                "candidate": {
+                    "value": value, "raw_token": str(value), "repaired_token": str(value),
+                    "reasons": [], "valid_scale": True, "decimal_ok": True, "selection_score": 3.0,
+                },
+            }
+        with patch("recheck.recheck_numeric_crop", side_effect=[crop(1.007), crop(1.015)]):
+            _, reassessment = workflow._reassess_field_from_crops(
+                group, "usg", meta, parsed_sources
+            )
+        self.assertFalse(reassessment["accepted"])
+        self.assertEqual(reassessment["reason"], "conflicting_crop_values")
+        self.assertEqual(reassessment["distinct_values"], [1.007, 1.015])
 
 
 if __name__ == "__main__":

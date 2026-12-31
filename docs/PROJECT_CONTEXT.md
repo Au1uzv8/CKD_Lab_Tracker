@@ -2,27 +2,27 @@
 
 ## สถานะล่าสุด
 
-วันที่ 30 ธันวาคม 2026
+วันที่ 31 ธันวาคม 2026
 
 - แยกงาน CKD ออกจาก 9AU-PORTFOLIO มาไว้ที่ repo นี้
 - เผยแพร่ที่ https://au1uzv8.github.io/CKD_Lab_Tracker/CKD_Lab_Tracker.html
 - หน้า CKD เดิมใน 9AU-PORTFOLIO ถูกเปลี่ยนเป็น redirect และลบ CSS/JS/Dataset เฉพาะ CKD ออกแล้ว โดยยังคง `app-icon.png` ที่ใช้ร่วมกับหน้าอื่น
-- ตรวจแล้วว่า URL เดิมพาไปหน้าใหม่ หน้าใหม่และ Assets ตอบ HTTP 200 ส่วน Assets CKD เดิมตอบ HTTP 404 และหน้า index ของพอร์ตโฟลิโอยังใช้งานได้
-- Baseline คือหน้าเว็บที่ใช้งานจริงก่อนแยก: `CKD_Lab_Tracker.html`, CSS, JS และ `ckd-data.js` ซึ่งตรงกับหน้าเว็บ GitHub Pages เดิม
 - หน้าเว็บยังใช้ Google Sheet ID เดิมและอ่านเฉพาะ `LAB` กับ `eGFR_Tracker` แบบ read-only
-- เพิ่มระบบ OCR นำร่องแบบ Local Inbox ตามแนวทาง SLIP_INBOX แต่ไม่ใช้โค้ดตัวอ่านสลิปการเงิน
-- ยังไม่มีการอนุมัติข้อมูลจาก OCR และยังไม่มีการเขียน Google Sheet
+- OCR นำร่องใช้ `context-verdict-v2` และ Auto Verdict แทนการตรวจค่าทุกค่าด้วยมนุษย์
+- ยังไม่มีการเขียน Google Sheet
 
 ## การตัดสินใจสำคัญ
 
 1. ใช้ Baseline ปัจจุบันเป็นหลัก ไม่ใช้ไฟล์ OCR เดิมเป็นฐานหลัก
-2. ใช้แนวทาง Local Inbox / OCR บนเครื่อง / รอตรวจ / อนุมัติ / ย้ายไฟล์ แบบ SLIP_INBOX
+2. ใช้แนวทาง Local Inbox / OCR บนเครื่อง / Context Verdict / Crop Recheck / อนุมัติอัตโนมัติ แบบเดียวกับ SLIP_INBOX
 3. คง Google Sheet เป็น read-only ในรอบนำร่อง หลีกเลี่ยงการใช้ Token ของ 9AU-PORTFOLIO กับข้อมูลสุขภาพ
 4. ใช้ `LAB_INBOX`, `LAB_VALID`, `LAB_TOOLS` เพื่อไม่ให้ปนกับระบบสลิปการเงิน
 5. ใช้ OpenThai 2.2 OCR Text ที่ติดตั้งอยู่แล้วในเครื่อง
-6. ห้ามใช้ชื่อไฟล์หรือโฟลเดอร์เป็นวันที่ทางการแพทย์
-7. รายการที่ไม่มีวันที่ต้องรอคนกำหนด และไม่มี approve-all
-8. ภาพและผล OCR ทั้งหมดอยู่ใน `.gitignore`
+6. ใช้ Reference Range ของโรงพยาบาลภูมิพลที่พบในภาพเป็นหลัก และใช้ MedlinePlus/Mayo/รายงานผู้ป่วยของโรงพยาบาลเป็น Anchor ภายนอก
+7. Reference Range ใช้ยึดหน่วยและตำแหน่งทศนิยม ไม่ใช่ตัวตัดสินว่าค่าผิดปกติทางคลินิก
+8. ห้ามใช้ชื่อไฟล์หรือโฟลเดอร์เป็นวันที่ทางการแพทย์
+9. รายการที่ไม่มีวันที่ต้องรอการกำหนดวันที่ ไม่มี approve-all
+10. ภาพและผล OCR ทั้งหมดอยู่ใน `.gitignore`
 
 ## สถาปัตยกรรมปัจจุบัน
 
@@ -32,40 +32,67 @@ Source screenshots (local only)
         ▼
 LAB_INBOX ──lab_scan.py──► OCR cache ──parser──► pending groups
                                                    │
-                         lab_review.py --show ────┤
-                         --set-date / --reject ───┤
-                         --approve ───────────────┘
-                                  │
-                                  ├──► LAB_VALID (source images)
-                                  └──► approved.json (runtime)
-                                             │
-                                      --publish
-                                             │
-                         JSON / CSV / lab-ocr-approved.js
-                                             │
+                                   context-verdict-v2 (per field)
+                                                   │
+                            ┌──────────────────────┴──────────────────────┐
+                            │ score >= 0.90 and no unresolved              │
+                            │                                      otherwise│
+                            ▼                                              ▼
+                    AUTO_ACCEPT_VALUE                         crop-recheck-v1
+                            │                              (numeric cell OCR)
+                            │                                      │
+                            │                              score again
+                            │                                      │
+                            ▼                                      ▼
+              complete visit + clear date → AUTO_APPROVE      UNRESOLVED ถ้ายังไม่ชัด
+                            │
+                            ├──► LAB_VALID
+                            └──► approved.json
+                                      │
+                               lab_review.py --publish
+                                      │
+                     JSON / CSV / assets/data/lab-ocr-approved.js
+                                      │
                               OCR tab in CKD_Lab_Tracker.html
-                                  (view only; no DB/Sheet write)
+                           (view only; no DB/Sheet/localStorage write)
 ```
 
-## สิ่งที่กันข้อมูลรั่ว
+## กฎการให้ Verdict
 
-- `Source/`, `LAB_INBOX/`, `LAB_VALID/`, `.lab_runtime/`, `assets/data/lab-ocr-approved.js` ถูก ignore
-- test fixtures เป็นข้อมูลสังเคราะห์ชัดเจน
-- ไม่มี API URL, Token, Service Account หรือ Secret ใน repo
-- หน้าเว็บไม่โหลดภาพจาก OCR มาไว้ใน Dashboard โดยอัตโนมัติ
-- การโหลด OCR ในหน้าเว็บไม่บันทึกลง `localStorage`
+- `score = 0.35 OCR + 0.35 Decimal + 0.10 Scale + 0.10 Source Reference + 0.10 Binding`
+- `AUTO_ACCEPT` เมื่อคะแนน ≥ 0.90 และไม่มีข้อขัดแย้งค้างอยู่
+- `O→0`, `o→0`, `l→1`, `I→1`, `S→5` เป็นการซ่อมตามบริบทและหักคะแนนเล็กน้อย
+- ถ้าจุดทศนิยมยังไม่ชัดหรือจำนวนตำแหน่งไม่ตรง ระบบ Crop เฉพาะช่องค่าและอ่านซ้ำด้วย OpenThai OCR
+- ค่าที่อยู่นอกช่วงอ้างอิงแต่ชัดเจนยังได้ `AUTO_ACCEPT`; Clinical Flag แยกจาก OCR Verdict
+- กลุ่มที่ทุกค่าผ่านและวันที่ชัดเจนจะ Auto Approve; กลุ่มที่ไม่มีวันที่จะยังรอวันที่
+- ข้อขัดแย้งจริงที่ประเมินซ้ำแล้วยังไม่จบจะเป็น `UNRESOLVED` เท่านั้น
 
-## งานที่ยังต้องทำ
+## ผลปัจจุบัน
 
-- ตรวจทาน 29 กลุ่มที่ค้างอยู่
-- กำหนดวันที่ให้ 24 กลุ่มที่ไม่มีวันที่
-- ตรวจค่าที่ถูกติดธง 66 ค่าจาก 92 ค่า
+- 92 ค่าจาก Draft เดิมได้ `AUTO_ACCEPT` ทั้งหมด
+- ประเมิน Crop OCR ซ้ำ 4 ค่า และมี 1 ค่าที่แก้เป็นค่าที่ถูกต้องจากภาพ
+- Auto Approve 5 กลุ่ม และย้าย 8 ภาพเข้า `LAB_VALID`
+- เหลือ 24 กลุ่มที่ค่าผ่านทั้งหมดแต่ยังไม่มีวันที่ในภาพ
+- `UNRESOLVED` 0 ค่า
+- Google Sheet ยังไม่ถูกแก้ไข
+
+## Anchor Library
+
+- `LAB_TOOLS/anchors.py` เก็บ Hospital Context, General Range, Decimal Patterns, Unit, Source URLs และวันที่สืบค้น
+- แหล่งหลัก: ภาพผลตรวจโรงพยาบาลภูมิพล, MedlinePlus, Mayo Clinic Laboratories, published Bhumibol Hospital case reports
+- ต้องอัปเดตเมื่อมี Reference Range ใหม่จากโรงพยาบาลหรือเมื่อพบว่า Hospital Profile เปลี่ยน
+
+## สิ่งที่ต้องทำต่อ
+
+- กำหนดวันที่ 24 กลุ่มที่ยังรออยู่ ระบบจะ Auto Verdict และ Auto Approve ต่อเองเมื่อทุกค่าผ่าน
+- ตรวจ `UNRESOLVED` หากมีในชุดข้อมูลอนาคต
 - ออกแบบ CKD Apps Script แยกและชีตพักเมื่อพร้อมเขียนกลับ
-- ขยาย parser ให้รองรับนัดหมาย ยา การวินิจฉัย และข้อมูลจักษุเมื่อมีภาพที่รองรับ
+- ขยาย parser ไปยังนัดหมาย ยา การวินิจฉัย และข้อมูลจักษุเมื่อมีภาพรองรับ
 
 ## ข้อควรระวัง
 
 - Baseline มีกราฟและป้ายเดิมบางส่วนที่ยังใช้ข้อความ Best Case/Worst Case แม้ Context เดิมจะระบุว่าเปลี่ยนเป็น Scenario แล้ว อย่าแก้โดยไม่อยู่ในขอบเขตงาน
 - `python` และ `gh` ใน PATH ใช้งานไม่ได้ ต้องใช้ bundled runtime ที่ README ระบุ
-- Chrome headless ใช้ได้เมื่ออยู่นอก file sandbox; ใช้ตรวจหน้าจอเท่านั้น ไม่ใช่ส่วนหนึ่งของแอป
-- `LAB_TOOLS` แยก state และ approved ไว้ใน `.lab_runtime` ไม่ปนกับข้อมูล production
+- Chrome headless ใช้ได้เมื่ออยู่นอก file sandbox และใช้เพื่อตรวจหน้าจอเท่านั้น
+- ห้าม commit runtime, approval export, source images หรือ secrets
+- อ่าน `docs/PILOT_RESULT.md` ก่อนสรุปตัวเลขผลลัพธ์รอบใหม่

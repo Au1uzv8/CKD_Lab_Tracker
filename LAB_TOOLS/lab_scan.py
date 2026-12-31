@@ -19,9 +19,10 @@ def main() -> int:
         pass
     parser = argparse.ArgumentParser(description="อ่านภาพใหม่ใน LAB_INBOX แบบ Local (ไม่มี Google Sheet write)")
     parser.add_argument("--recheck", action="store_true", help="ลองใหม่กับไฟล์ที่เคยไม่พบค่าหรือ ERROR")
+    parser.add_argument("--no-auto-verdict", action="store_true", help="ไม่ให้คะแนนบริบท/ไม่ Auto Verdict ในรอบนี้")
     parser.add_argument("--json", action="store_true", help="พิมพ์ผลสรุปเป็น JSON")
     args = parser.parse_args()
-    summary = scan_inbox(recheck=args.recheck)
+    summary = scan_inbox(recheck=args.recheck, auto_verdict=not args.no_auto_verdict)
     if args.json:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
@@ -38,6 +39,11 @@ def main() -> int:
         print("คิวรอตรวจ: %d รายการ · กลุ่มซ้ำที่รวมแล้ว: %d" % (
             summary["pending_groups"], summary["duplicate_groups_merged"]
         ))
+        auto = summary.get("auto_verdict") or {}
+        if auto:
+            print("Auto Verdict: ค่าผ่าน %d · ค่าติด unresolved %d · กลุ่มอนุมัติอัตโนมัติ %d · รอวันที่ %d"
+                  % (auto.get("auto_accepted_fields", 0), auto.get("unresolved_fields", 0),
+                     len(auto.get("auto_approved_groups", [])), len(auto.get("date_waiting_groups", []))))
         print("ยังไม่มีการเขียน Google Sheet")
         if summary.get("errors_detail"):
             for item in summary["errors_detail"]:
@@ -47,4 +53,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

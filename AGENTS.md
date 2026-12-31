@@ -14,7 +14,7 @@ Project-level instructions. User-level instructions still apply.
 - ห้าม commit `Source/`, `LAB_INBOX/`, `LAB_VALID/`, `.lab_runtime/`, `assets/data/lab-ocr-approved.js`
 - ห้ามใส่ Token, API URL, Service Account หรือข้อมูลผู้ป่วยจริงใน repo
 - ห้ามใช้ชื่อไฟล์หรือชื่อโฟลเดอร์เป็นวันที่ทางการแพทย์
-- ห้ามอนุมัติ OCR อัตโนมัติจาก Confidence และห้ามเพิ่ม approve-all
+- Auto Verdict ต้องใช้ Context Score และ Crop Recheck ตาม `verdict.py`; ห้ามลดกฎเหลือใช้ OCR Confidence เดียว และห้ามเพิ่ม approve-all
 - ห้ามใช้ Token ของ 9AU-PORTFOLIO กับข้อมูลสุขภาพ
 - ห้ามรัน OCR กับภาพจริงแล้วเขียนทับ `LAB` หรือ `eGFR_Tracker`
 
@@ -24,4 +24,5 @@ Project-level instructions. User-level instructions still apply.
 - ก่อนแก้โค้ดให้ดู Baseline และข้อห้ามใน `docs/PROJECT_CONTEXT.md`
 - หลังแก้ ให้รัน `unittest`, `node --check` และตรวจหน้าเว็บเมื่อแก้ HTML/CSS/JS
 - อัปเดต `docs/PROJECT_CONTEXT.md`, `docs/REQUIREMENTS.md`, `docs/CHANGELOG.md` เมื่อมี milestone
+- ต้องอัปเดต `docs/PILOT_RESULT.md` และ Anchor Library เมื่อกฎหรือผลลัพธ์เปลี่ยน
 - งานค้างของ 9AU-PORTFOLIO ต้องไม่ถูก stage หรือ commit ปนกับงานนี้
