@@ -5,6 +5,7 @@ LAB_VALID/
 LAB_REJECTED/
 .lab_runtime/
 assets/data/lab-ocr-approved.js
+assets/data/ocr-general-approved.js
 app_db_payload.json
 
 # Secrets and machine-specific configuration
@@ -19,4 +20,3 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 Thumbs.db
-

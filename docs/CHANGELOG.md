@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 2026-12-31 — General OCR สำหรับนัดหมาย การรักษา การวินิจฉัย และแพ้ยา
+
+- เพิ่ม `general_parser.py` และ `lab_general.py` สำหรับภาพ General Medical Record
+- แยกหน้า `appointment_list`, `history_list`, `treatment_detail`, `diagnosis` และ `allergy` ได้
+- Batch ปัจจุบัน 5 ภาพ: upcoming appointments 3, visits 3, diagnoses 1, allergies 2
+- เพิ่ม `ocr-general-approved.js` และ `general-approved.json` ใน Local Runtime โดยไม่ Commit
+- เพิ่มการ์ด General OCR ในแท็บ OCR นำร่อง และปุ่ม “นำเข้านัดหมายจาก OCR” ที่การ์ดนัดหมายล่วงหน้า
+- นำเข้าข้อมูลเป็น `DB.appointments`, `DB.visits`, `DB.encounters`, `DB.diagnoses`, `DB.allergies` และเก็บใน `localStorage` เท่านั้น
+- เพิ่มชุดทดสอบ General Parser รวมเป็น 47 รายการ
+- ยังไม่มีการเขียน Google Sheet
+
 ## 2026-12-31 — Archive รอบเก่า, Reset ระบบ และ Batch Context
 
 - ตามการตัดสินใจแบบ A: Archive ข้อมูลเก่าทั้ง 195 ภาพ (INBOX 159 + VALID 36), Runtime, Cache, Export และไฟล์ Approved JS ไป `.lab_runtime/archive_old/ignore_all_2026-12-31_092415/`

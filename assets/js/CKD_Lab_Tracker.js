@@ -217,6 +217,7 @@ function migrate(d){
  if(!Array.isArray(d.appointments))d.appointments=[];
  if(!Array.isArray(d.events))d.events=[];
  if(!Array.isArray(d.encounters))d.encounters=[];
+ if(!Array.isArray(d.allergies))d.allergies=[];
  if(!d.risk)d.risk={kfRe:{model:'KFRE 4-variable',region:'Thailand',status:'pending_local_calibration'}};
  if(!d.risk.kfRe)d.risk.kfRe={model:'KFRE 4-variable',region:'Thailand',status:'pending_local_calibration'};
  if(!d.daily)d.daily=[];
@@ -544,7 +545,7 @@ function renderAppointment(){
  for(i=0;i<src.length;i++){a=src[i];key=(a.source_system||'hospital_app')+'|visit|'+a.date+'|'+a.dept;if(a.date&&a.date>=today&&!seen[key]){seen[key]=true;items.push({date:a.date,time:a.time||'',title:a.title||appointmentDeptName(a),source:a.source_system||'hospital_app',place:a.place||'',source_file:a.source_file||''});}
   key=(a.source_system||'hospital_app')+'|lab|'+a.lab_date;if(a.lab_date&&a.lab_date>=today&&!seen[key]){seen[key]=true;items.push({date:a.lab_date,time:a.lab_time||'',title:LANG==='th'?'เจาะเลือด':'Blood draw',source:a.source_system||'hospital_app',place:a.lab_place||a.place||'',source_file:a.source_file||''});}}
  items.sort(function(x,y){return x.date===y.date?(x.time<y.time?-1:1):(x.date<y.date?-1:1);});items=items.slice(0,3);
- if(!items.length){body.innerHTML='<div class="adv good">'+(LANG==='th'?'ยังไม่มีนัดหมายล่วงหน้าที่บันทึกไว้':'No upcoming appointments are saved yet.')+'</div>';if(badge)badge.textContent='';return;}
+ if(!items.length){body.innerHTML='<div class="adv good">'+(LANG==='th'?'ยังไม่มีนัดหมายล่วงหน้าที่บันทึกไว้':'No upcoming appointments are saved yet.')+' <button class="btn cy" data-act="appointment-import">'+(LANG==='th'?'นำเข้านัดหมายจาก OCR':'Import appointments from OCR')+'</button></div>';if(badge)badge.textContent='';return;}
  if(badge)badge.textContent=(LANG==='th'?'รายการถัดไป ':'Next items ')+items.length;
  body.innerHTML=items.map(function(x){return '<div class="med"><div class="dot ckd-bg-cyan"></div><div class="ckd-flex1"><b>'+esc(x.title)+'</b> <span class="badge">'+esc(appointmentSourceName(x.source))+'</span><br><span class="dim">'+dTxt(x.date)+(x.time?' · '+esc(x.time):'')+'</span>'+(x.place?'<br><span class="dim">'+esc(x.place)+'</span>':'')+(x.source_file?'<br><span class="dim">'+esc(x.source_file)+'</span>':'')+'</div></div>';}).join('');
 }
@@ -1526,6 +1527,106 @@ function importApprovedOCRFile(file){
  rd.readAsText(file);
 }
 
+/* ========== 15c. General OCR — appointments, visits, diagnoses and allergies ========== */
+var OCR_GENERAL_DATA=null;
+function ocrGenSetStatus(msg,warn){
+ var el=E('ocrGeneralStatus');if(!el)return;
+ el.className='adv '+(warn?'':'link');el.textContent=msg;
+}
+function ocrLocalIsoDate(){var n=new Date();return n.getFullYear()+'-'+('0'+(n.getMonth()+1)).slice(-2)+'-'+('0'+n.getDate()).slice(-2);}
+function loadGeneralPayload(payload){
+ if(!payload||!payload.records||typeof payload.records!=='object')return false;
+ OCR_GENERAL_DATA=payload;renderGeneralOCR();return true;
+}
+function renderGeneralOCR(){
+ var sum=E('ocrGeneralSummary');
+ if(!sum)return;
+ if(!OCR_GENERAL_DATA){sum.innerHTML='';ocrGenSetStatus(ocrLabel('ยังไม่ได้โหลดข้อมูลนัดหมายจาก OCR','No General OCR data is loaded.'),false);return;}
+ var r=OCR_GENERAL_DATA.records||{},today=ocrLocalIsoDate();
+ var appts=(r.appointments||[]).slice().sort(function(a,b){return (a.date||'')===(b.date||'')?((a.time||'')<(b.time||'')?-1:1):((a.date||'')<(b.date||'')?-1:1);});
+ var upcoming=appts.filter(function(a){return a.date&&a.date>=today;});
+ var visits=r.visits||[],diagnoses=r.diagnoses||[],allergies=r.allergies||[];
+ var h='<div class="card"><h3>'+ocrLabel('สรุปข้อมูลทั่วไปจาก OCR','General OCR summary')+'</h3>'+
+  '<div class="grid g4"><div class="card ckd-card"><div class="sub">'+ocrLabel('นัดหมายล่วงหน้า','Upcoming appointments')+'</div><div class="num ckd-fs24">'+upcoming.length+'</div></div>'+
+  '<div class="card ckd-card"><div class="sub">'+ocrLabel('ประวัติการรักษา','Visits')+'</div><div class="num ckd-fs24">'+visits.length+'</div></div>'+
+  '<div class="card ckd-card"><div class="sub">'+ocrLabel('การวินิจฉัย','Diagnoses')+'</div><div class="num ckd-fs24">'+diagnoses.length+'</div></div>'+
+  '<div class="card ckd-card"><div class="sub">'+ocrLabel('ข้อมูลแพ้ยา','Allergies')+'</div><div class="num ckd-fs24">'+allergies.length+'</div></div></div>';
+ if(upcoming.length){
+  h+='<div class="ocr-record"><div class="ocr-record-head"><div><div class="ocr-record-date">'+ocrLabel('นัดหมายและเหตุการณ์ล่วงหน้า','Upcoming appointments and events')+'</div><div class="ocr-record-meta">'+esc(ocrLabel('ตรวจพบจากภาพนัดหมาย · ยังไม่บันทึกลงแอปจนกว่าจะกดปุ่มบันทึก','Read from appointment images · not saved to the app until you press Save'))+'</div></div><div class="spacer"></div><span class="badge">General OCR</span></div>';
+  for(var i=0;i<upcoming.length;i++){
+   var a=upcoming[i];
+   h+='<div class="med"><div class="dot ckd-bg-cyan"></div><div class="ckd-flex1"><b>'+esc(a.title||appointmentDeptName(a))+'</b> <span class="badge">'+esc(a.dept||'appointment')+'</span><br><span class="dim">'+dTxt(a.date)+(a.time?' · '+esc(a.time):'')+'</span>'+(a.place?'<br><span class="dim">'+esc(a.place)+'</span>':'')+'</div></div>';
+  }
+  h+='</div>';
+ }else{
+  h+='<div class="adv good">'+ocrLabel('ไม่พบนัดหมายล่วงหน้าในไฟล์ OCR','No upcoming appointments were found in this OCR file.')+'</div>';
+ }
+ if(diagnoses.length){h+='<div class="card"><h3>'+ocrLabel('การวินิจฉัยที่ตรวจพบ','Diagnoses found')+'</h3>';for(var d=0;d<diagnoses.length;d++){var dx=diagnoses[d];h+='<div class="med"><div class="dot ckd-bg-mag"></div><div><b>'+esc(dx.code||'')+' · '+esc(dx.th||dx.en||'')+'</b><br><span class="dim">'+esc(dx.date||'')+'</span></div></div>';}h+='</div>';}
+ if(allergies.length){h+='<div class="card"><h3>'+ocrLabel('ข้อมูลแพ้ยาที่ตรวจพบ','Allergies found')+'</h3>';for(var g=0;g<allergies.length;g++){var al=allergies[g];h+='<div class="med"><div class="dot ckd-bg-mag"></div><div><b>'+esc(al.drug||'')+'</b><br><span class="dim">'+esc(al.reaction||'')+(al.recorded_date?' · '+esc(al.recorded_date):'')+'</span></div></div>';}h+='</div>';}
+ h+='<small class="note">'+ocrLabel('ข้อมูลนี้ยังอยู่ใน OCR นำร่องบนเครื่อง กดปุ่ม “บันทึกนัดหมาย/เหตุการณ์ลงแอป” เพื่อเก็บใน localStorage ของเบราว์เซอร์นี้ และจะไม่ถูกเขียนลง Google Sheet','This is local OCR Pilot data. Press “Save appointments/events to app” to store it in this browser’s localStorage; Google Sheet is not modified.')+'</small></div>';
+ sum.innerHTML=h;
+ ocrGenSetStatus(ocrLabel('โหลดข้อมูล General OCR แล้ว · พร้อมบันทึกนัดหมายและเหตุการณ์ลงแอปในเบราว์เซอร์','General OCR data loaded · ready to save appointments and events into this browser.'),false);
+}
+function loadLocalGeneralOCR(){
+ var previous=document.getElementById('ocrGeneralScript');
+ if(previous&&previous.parentNode)previous.parentNode.removeChild(previous);
+ var s=document.createElement('script');s.id='ocrGeneralScript';s.async=true;
+ s.onload=function(){
+  if(!window.OCR_GENERAL_APPROVED||!loadGeneralPayload(window.OCR_GENERAL_APPROVED)){
+   ocrGenSetStatus(ocrLabel('ไฟล์ General OCR ไม่ถูกต้อง','The General OCR file is invalid.'),true);
+  }
+ };
+ s.onerror=function(){
+  if(s.parentNode)s.parentNode.removeChild(s);
+  ocrGenSetStatus(ocrLabel('ยังไม่พบไฟล์ assets/data/ocr-general-approved.js · รัน lab_general.py ใน LAB_TOOLS ก่อน','assets/data/ocr-general-approved.js was not found. Run lab_general.py in LAB_TOOLS first.'),true);
+ };
+ s.src='assets/data/ocr-general-approved.js?v='+Date.now();
+ document.head.appendChild(s);
+}
+function importGeneralOCRFile(file,autoSave){
+ if(!file)return;
+ if(file.size>5*1024*1024){alert('File is larger than 5 MB');return;}
+ var rd=new FileReader();
+ rd.onload=function(){
+  try{
+   var payload=JSON.parse(rd.result);
+   if(!loadGeneralPayload(payload)){alert(ocrLabel('ไฟล์ไม่ใช่ JSON ของ General OCR','This is not a General OCR JSON export.'));return;}
+   if(autoSave)saveGeneralOCRToApp();
+  }catch(e){alert(ocrLabel('อ่านไฟล์ JSON ไม่สำเร็จ','Could not read the JSON file.'));}
+ };
+ rd.onerror=function(){alert(ocrLabel('อ่านไฟล์ไม่สำเร็จ','Could not read the file.'));};
+ rd.readAsText(file);
+}
+function pickGeneralFileForAppointments(){
+ var input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.style.display='none';
+ input.addEventListener('change',function(){
+  var f=input.files&&input.files[0];
+  if(f)importGeneralOCRFile(f,true);
+  if(input.parentNode)input.parentNode.removeChild(input);
+ },false);
+ document.body.appendChild(input);input.click();
+}
+function saveGeneralOCRToApp(){
+ if(!OCR_GENERAL_DATA){ocrGenSetStatus(ocrLabel('ยังไม่ได้โหลดข้อมูล General OCR','Load General OCR data first.'),true);return;}
+ var r=OCR_GENERAL_DATA.records||{},added=0,replaced=0;
+ function upsert(collection,item){
+  if(!item||!item.id)return;
+  DB[collection]=DB[collection]||[];
+  var list=DB[collection];
+  for(var i=0;i<list.length;i++){if(list[i]&&list[i].id===item.id){list[i]=Object.assign({},list[i],item);replaced++;return;}}
+  list.push(item);added++;
+ }
+ var appts=r.appointments||[];
+ for(var i=0;i<appts.length;i++)upsert('appointments',Object.assign({source_system:'hospital_app'},appts[i]));
+ var vs=r.visits||[];for(i=0;i<vs.length;i++)upsert('visits',vs[i]);
+ var en=r.encounters||[];for(i=0;i<en.length;i++)upsert('encounters',en[i]);
+ var dx=r.diagnoses||[];for(i=0;i<dx.length;i++)upsert('diagnoses',dx[i]);
+ var al=r.allergies||[];for(i=0;i<al.length;i++)upsert('allergies',al[i]);
+ save();renderAll();go('dash');
+ ocrGenSetStatus(ocrLabel('บันทึกนัดหมายและเหตุการณ์ลงแอปแล้ว ('+added+' ใหม่ / '+replaced+' อัปเดต) · ไม่ได้เขียน Google Sheet','Appointments and events saved to the app ('+added+' new / '+replaced+' updated) · Google Sheet not modified.'),false);
+ alert(ocrLabel('บันทึกนัดหมาย/เหตุการณ์ลงแอปแล้ว '+added+' รายการใหม่ และอัปเดต '+replaced+' รายการ','Saved to the app: '+added+' new and '+replaced+' updated records.'));
+}
+
 /* ========== 16. นำทาง ========== */
 var CURVIEW='dash';
 function go(v){
@@ -1537,7 +1638,7 @@ function go(v){
  window.scrollTo(0,0);
  if(v==='dash')renderDash();
  if(v==='hist')renderHist();
- if(v==='ocr')renderOCR();
+ if(v==='ocr'){renderOCR();renderGeneralOCR();}
  if(v==='events')renderEvents();
  if(v==='data')renderStat();
 }
@@ -1576,6 +1677,10 @@ document.addEventListener('click',function(ev){
  else if(act==='ocr-load-local'){loadLocalApprovedOCR();}
  else if(act==='ocr-import'){E('ocrApprovedFile').click();}
  else if(act==='ocr-clear'){OCR_PILOT_DATA=null;window.LAB_OCR_APPROVED=undefined;renderOCR();}
+ else if(act==='general-load-local'){loadLocalGeneralOCR();}
+ else if(act==='general-import'){E('ocrGeneralFile').click();}
+ else if(act==='general-save'){saveGeneralOCRToApp();}
+ else if(act==='appointment-import'){pickGeneralFileForAppointments();}
  else if(act==='report-mode'){REPORT_MODE=val;E('modal').className='modal';buildReport(REPORT_MODE);window.print();}
  else if(act==='detail'){var pr=val.split(':');openDetail(pr[0]==='vit'?'vit':'lab',pr[1]);}
  else if(act==='close'){E('modal').className='modal';}
@@ -1607,6 +1712,10 @@ E('impFile').addEventListener('change',function(ev){
 E('ocrApprovedFile').addEventListener('change',function(ev){
  var input=ev.target||ev.srcElement,f=input.files&&input.files[0];
  importApprovedOCRFile(f);input.value='';
+},false);
+E('ocrGeneralFile').addEventListener('change',function(ev){
+ var input=ev.target||ev.srcElement,f=input.files&&input.files[0];
+ importGeneralOCRFile(f);input.value='';
 },false);
 E('modal').addEventListener('click',function(ev){
  if((ev.target||ev.srcElement).id==='modal')E('modal').className='modal';},false);

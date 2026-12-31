@@ -4,6 +4,14 @@
 
 > สถานะทำงานปัจจุบัน: ผู้ใช้เลือก Ignore ข้อมูลเก่าทั้งหมด ภาพ 195 ภาพและ Runtime เดิมถูก Archive ไป `.lab_runtime/archive_old/ignore_all_2026-12-31_092415/` แล้ว คิว `LAB_INBOX`, `LAB_VALID`, pending และ approved ถูก Reset เป็น 0 ทั้งหมด ตัวเลขในเอกสารนี้เป็นผลของรอบเก่าเพื่อการตรวจสอบย้อนหลังเท่านั้น
 
+## Batch ปัจจุบัน (General OCR 31 ธันวาคม 2026)
+
+- `LAB_INBOX` มีภาพ medical record 5 ภาพ: การวินิจฉัย 1, รายละเอียดการรักษา 1, ประวัติ/นัดหมาย 1, แพ้ยา 1, นัดหมายล่วงหน้า 1
+- LAB Scanner พบ Lab fields 0 ค่า; ทั้ง 5 ภาพเป็น `NO_FIELDS`
+- General OCR พบ upcoming appointments 3 รายการ, visits 3 รายการ, diagnoses 1 รายการ และ allergies 2 รายการ
+- ข้อมูลถูกส่งออกเป็น Local Export และไฟล์สำหรับนำเข้าในหน้าเว็บ โดยไม่ Commit และไม่เขียน Google Sheet
+- ตำแหน่งข้อมูล: `.lab_runtime/general.json` และ `.lab_runtime/export/general-approved.json`
+
 ## ขอบเขตและโมเดล
 
 - ภาพหน้าจอ medical record จำนวน 195 ภาพจาก Source/2026-10-07_Screenshot

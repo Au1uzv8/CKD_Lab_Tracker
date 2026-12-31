@@ -137,6 +137,18 @@
     </div>
     <div id="ocrPilotStatus" class="adv link">ยังไม่ได้โหลดไฟล์ OCR ที่อนุมัติแล้ว</div>
   </div>
+  <div class="card">
+    <h3>นัดหมายและเหตุการณ์ล่วงหน้า · General OCR</h3>
+    <p class="sub">อ่านภาพหน้าการวินิจฉัย รายละเอียดการรักษา นัดหมาย และแพ้ยาจากไฟล์ที่สร้างด้วย <b>lab_general.py</b> แล้วกด “บันทึกนัดหมาย/เหตุการณ์ลงแอป” เพื่อรวมเข้าสู่ข้อมูลในเบราว์เซอร์นี้เท่านั้น ระบบจะไม่เขียน Google Sheet</p>
+    <div class="hrow">
+      <button class="btn cy" data-act="general-load-local">โหลด General OCR ในเครื่อง</button>
+      <button class="btn lm" data-act="general-import">นำเข้า JSON นัดหมาย</button>
+      <input type="file" id="ocrGeneralFile" accept=".json,application/json" hidden>
+      <button class="btn gold" data-act="general-save">บันทึกนัดหมาย/เหตุการณ์ลงแอป</button>
+    </div>
+    <div id="ocrGeneralStatus" class="adv link">ยังไม่ได้โหลดข้อมูลนัดหมายจาก OCR</div>
+  </div>
+  <div id="ocrGeneralSummary"></div>
   <div id="ocrPilotSummary"></div>
   <div id="ocrPilotRecords"></div>
 </section>

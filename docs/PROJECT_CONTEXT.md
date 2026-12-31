@@ -9,6 +9,7 @@
 - หน้า CKD เดิมใน 9AU-PORTFOLIO ถูกเปลี่ยนเป็น redirect และลบ CSS/JS/Dataset เฉพาะ CKD ออกแล้ว โดยยังคง `app-icon.png` ที่ใช้ร่วมกับหน้าอื่น
 - หน้าเว็บยังใช้ Google Sheet ID เดิมและอ่านเฉพาะ `LAB` กับ `eGFR_Tracker` แบบ read-only
 - OCR นำร่องใช้ `context-verdict-v2` และ Auto Verdict แทนการตรวจค่าทุกค่าด้วยมนุษย์
+- General OCR อ่านหน้าการวินิจฉัย รายละเอียดการรักษา นัดหมาย และแพ้ยาได้ และบันทึกนัดหมายล่วงหน้าลงแอปผ่าน `localStorage` ของเบราว์เซอร์
 - ผู้ใช้เลือก Ignore ข้อมูลเก่าทั้งหมด ภาพ 195 ภาพและ Runtime เดิมถูก Archive และ Reset คิว/โฟลเดอร์ทำงานเป็น 0 แล้ว
 - ยังไม่มีการเขียน Google Sheet
 
@@ -29,6 +30,7 @@
 13. กลุ่มที่ไม่มี `P0_CORE` ถูกเก็บถาวรใน `.lab_runtime/non_core.json` และไม่ค้างในคิวหลัก
 14. เมื่อกำหนดวันที่ให้ Panel ที่ตรงกับ Visit เดิม ระบบรวมฟิลด์เข้ากับ Visit ที่อนุมัติแล้ว ไม่สร้าง record ซ้ำ; ถ้าฟิลด์เดียวกันขัดแย้งจะหยุดและแจ้ง Error
 15. Batch ใหม่ทั้งหมดเป็นผลของวันเดียวกัน: ถ้าพบวันที่ชัดเจนในภาพใดภาพหนึ่ง ให้ใช้กับทุกกลุ่มใน Batch นั้น; ถ้าพบหลายวันที่ไม่ตรงกันจะไม่เหมารวม
+16. General OCR ต้องไม่เขียน Google Sheet และข้อมูลนัดหมาย/การวินิจฉัย/แพ้ยาที่เป็นข้อมูลสุขภาพห้าม Commit
 
 ## สถาปัตยกรรมปัจจุบัน
 
@@ -88,6 +90,15 @@ LAB_INBOX ──lab_scan.py──► OCR cache ──parser──► pending gro
 - Google Sheet ยังไม่ถูกแก้ไข
 
 Archive ล่าสุดอยู่ที่ `.lab_runtime/archive_old/ignore_all_2026-12-31_092415/` และมี `MANIFEST.json` สำหรับตรวจย้อนหลัง
+
+## Batch ปัจจุบัน (General OCR)
+
+- `LAB_INBOX` มีภาพหน้า medical record 5 ภาพ: การวินิจฉัย 1, รายละเอียดการรักษา 1, ประวัติ/นัดหมาย 1, แพ้ยา 1, นัดหมายล่วงหน้า 1
+- LAB Scanner พบ Lab fields 0 ค่า และบันทึกทั้ง 5 ภาพเป็น `NO_FIELDS`
+- General OCR พบ upcoming appointments 3 รายการ, visits 3 รายการ, diagnoses 1 รายการ และ allergies 2 รายการ
+- ไฟล์ Local: `.lab_runtime/general.json`, `.lab_runtime/export/general-approved.json`, `assets/data/ocr-general-approved.js`
+- หน้าเว็บมีปุ่ม “นำเข้านัดหมายจาก OCR” ที่การ์ดนัดหมาย และหน้าสรุป General OCR ในแท็บ OCR นำร่อง
+- การนำเข้าจะเก็บใน `DB.appointments`/`DB.visits`/`DB.encounters`/`DB.diagnoses`/`DB.allergies` และ `localStorage` ของเบราว์เซอร์นั้นเท่านั้น
 
 ## Anchor Library
 

@@ -1,0 +1,79 @@
+{
+  "schema": "ocr-general-approved-1",
+  "generated_at": "2026-01-01T00:00:00+00:00",
+  "source": "SYNTHETIC UI FIXTURE — not a real patient record",
+  "records": {
+    "appointments": [
+      {
+        "id": "ga_demo_lab",
+        "date": "2027-03-01",
+        "time": "07:30",
+        "dept": "lab",
+        "type": "appointment",
+        "title": "SYNTHETIC LAB VISIT",
+        "place": "SYNTHETIC LAB ROOM",
+        "source_system": "hospital_app",
+        "snapshot_date": "2026-12-31",
+        "source_file": "DEMO_GENERAL.jpg",
+        "place_inferred": false
+      },
+      {
+        "id": "ga_demo_med",
+        "date": "2027-03-15",
+        "time": "08:30",
+        "dept": "med",
+        "type": "appointment",
+        "title": "SYNTHETIC MED VISIT",
+        "place": "SYNTHETIC MED ROOM",
+        "source_system": "hospital_app",
+        "snapshot_date": "2026-12-31",
+        "source_file": "DEMO_GENERAL.jpg",
+        "place_inferred": false
+      },
+      {
+        "id": "ga_demo_eye",
+        "date": "2027-04-01",
+        "time": "11:00",
+        "dept": "eye",
+        "type": "appointment",
+        "title": "SYNTHETIC EYE VISIT",
+        "place": "SYNTHETIC EYE ROOM",
+        "source_system": "hospital_app",
+        "snapshot_date": "2026-12-31",
+        "source_file": "DEMO_GENERAL.jpg",
+        "place_inferred": true
+      }
+    ],
+    "upcoming_appointments": [
+      {
+        "id": "ga_demo_lab",
+        "date": "2027-03-01",
+        "time": "07:30",
+        "dept": "lab",
+        "title": "SYNTHETIC LAB VISIT",
+        "place": "SYNTHETIC LAB ROOM"
+      },
+      {
+        "id": "ga_demo_med",
+        "date": "2027-03-15",
+        "time": "08:30",
+        "dept": "med",
+        "title": "SYNTHETIC MED VISIT",
+        "place": "SYNTHETIC MED ROOM"
+      },
+      {
+        "id": "ga_demo_eye",
+        "date": "2027-04-01",
+        "time": "11:00",
+        "dept": "eye",
+        "title": "SYNTHETIC EYE VISIT",
+        "place": "SYNTHETIC EYE ROOM"
+      }
+    ],
+    "visits": [],
+    "encounters": [],
+    "diagnoses": [],
+    "allergies": []
+  },
+  "screens": []
+}
