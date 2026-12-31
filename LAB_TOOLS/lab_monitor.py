@@ -29,12 +29,14 @@ def main() -> int:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
         statuses = summary.get("status_counts", {})
-        print("INBOX: %d ไฟล์ · ใหม่ %d · รอตรวจ %d รายการ · อนุมัติแล้ว %d รายการ · VALID %d ไฟล์"
-              % (summary["inbox_files"], summary["new_files"], summary["pending_groups"],
+        print("INBOX: %d ไฟล์ · ใหม่ %d · กลุ่มรอวันที่ %d · อนุมัติแล้ว %d กลุ่ม · VALID %d ไฟล์"
+              % (summary["inbox_files"], summary["new_files"], summary["date_pending_groups"],
                  summary["approved_groups"], summary["valid_files"]))
         print("ใน INBOX: PENDING %d · NO_FIELDS %d · REJECTED %d · ERROR %d"
               % (statuses.get("PENDING", 0), statuses.get("NO_FIELDS", 0),
                  statuses.get("REJECTED", 0), statuses.get("ERROR", 0)))
+        if summary["date_pending_groups"]:
+            print("ภาพของกลุ่มที่ผ่านค่าทุกตัวแล้วแต่ยังรอวันที่ อยู่ใน LAB_VALID แล้ว (ยังไม่ถือว่าอนุมัติ)")
         print("สถานะ: ยังไม่มีการเขียน Google Sheet · ไฟล์ที่ไม่อยู่ในขอบเขตจะค้างใน INBOX ตามแบบ SLIP")
         if args.finalize:
             result = summary["finalize"]
@@ -45,4 +47,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

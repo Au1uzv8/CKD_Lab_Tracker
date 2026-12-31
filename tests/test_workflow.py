@@ -151,8 +151,19 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(waiting["value_verdicts"]["AUTO_ACCEPT"], 2)
         self.assertTrue((config.VALID / "a.jpg").exists())
         self.assertTrue((config.VALID / "b.jpg").exists())
-        self.assertTrue((config.INBOX / "c.jpg").exists())
+        self.assertTrue((config.VALID / "c.jpg").exists())
+        self.assertFalse((config.INBOX / "c.jpg").exists())
+        self.assertEqual(auto["value_passed_files_moved"], ["c.jpg"])
+        c_hash = workflow.sha256_file(config.VALID / "c.jpg")
+        self.assertEqual(workflow.load_state()["files"][c_hash]["status"], "PENDING")
+        self.assertEqual(workflow.load_state()["files"][c_hash]["file_location"], "LAB_VALID")
         self.assertEqual(len(workflow.load_approved()), 1)
+
+        workflow.set_group_date(waiting["id"], "2026-01-13")
+        workflow.apply_auto_verdicts(reassess=True, auto_approve=True)
+        self.assertEqual(workflow.load_pending()["groups"], [])
+        self.assertEqual(len(workflow.load_approved()), 2)
+        self.assertEqual(workflow.load_state()["files"][c_hash]["status"], "MOVED")
 
     def test_context_verdict_reassesses_suspect_decimal_with_crop_ocr(self):
         (config.INBOX / "a.jpg").write_bytes(b"image-a")
@@ -210,6 +221,18 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(reassessment["accepted"])
         self.assertEqual(reassessment["reason"], "conflicting_crop_values")
         self.assertEqual(reassessment["distinct_values"], [1.007, 1.015])
+
+    def test_reject_date_pending_group_returns_image_to_inbox(self):
+        (config.INBOX / "c.jpg").write_bytes(b"image-c")
+        with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
+            workflow.scan_inbox()
+        self.assertTrue((config.VALID / "c.jpg").exists())
+        self.assertEqual(len(workflow.load_pending()["groups"]), 1)
+        workflow.reject_group("lab-001", note="synthetic date rejection")
+        self.assertTrue((config.INBOX / "c.jpg").exists())
+        self.assertFalse((config.VALID / "c.jpg").exists())
+        self.assertEqual(workflow.load_pending()["groups"], [])
+        self.assertEqual(len(workflow.load_rejected()), 1)
 
 
 if __name__ == "__main__":

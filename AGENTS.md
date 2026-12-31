@@ -12,6 +12,7 @@ Project-level instructions. User-level instructions still apply.
 ## ข้อห้าม
 
 - ห้าม commit `Source/`, `LAB_INBOX/`, `LAB_VALID/`, `.lab_runtime/`, `assets/data/lab-ocr-approved.js`
+- ไฟล์ใน `LAB_VALID` อาจยังไม่ถูกอนุมัติหากกลุ่มรอวันที่ ให้ยึด `pending.json`/`approved.json` เป็นสถานะจริง
 - ห้ามใส่ Token, API URL, Service Account หรือข้อมูลผู้ป่วยจริงใน repo
 - ห้ามใช้ชื่อไฟล์หรือชื่อโฟลเดอร์เป็นวันที่ทางการแพทย์
 - Auto Verdict ต้องใช้ Context Score และ Crop Recheck ตาม `verdict.py`; ห้ามลดกฎเหลือใช้ OCR Confidence เดียว และห้ามเพิ่ม approve-all

@@ -467,6 +467,8 @@ def apply_auto_verdicts(*, reassess: bool = True, auto_approve: bool = True) -> 
         "unresolved_groups": [],
         "date_waiting_groups": [],
         "auto_approval_errors": [],
+        "value_passed_files_moved": [],
+        "value_passed_files_skipped": [],
     }
     for group in pending.get("groups", []):
         meta_map = group.setdefault("field_meta", {})
@@ -541,6 +543,12 @@ def apply_auto_verdicts(*, reassess: bool = True, auto_approve: bool = True) -> 
                 )
             except ValueError as exc:
                 stats["auto_approval_errors"].append({"id": group.get("id"), "error": str(exc)})
+        # Remaining pending visits may still need a date. Once all their values
+        # pass, archive the source images in LAB_VALID now to separate the
+        # date-only queue from real value work. The visit remains pending.
+        file_move = move_value_passed_files()
+        stats["value_passed_files_moved"] = file_move["moved"]
+        stats["value_passed_files_skipped"] = file_move["skipped"]
     # Remove IDs that were auto-approved from waiting/unresolved summaries.
     approved_ids = {item["id"] for item in stats["auto_approved_groups"]}
     stats["date_waiting_groups"] = [x for x in stats["date_waiting_groups"] if x not in approved_ids]
@@ -548,11 +556,12 @@ def apply_auto_verdicts(*, reassess: bool = True, auto_approve: bool = True) -> 
     stats["pending_groups_after"] = len(load_pending().get("groups", []))
     stats["approved_groups_after"] = len(load_approved())
     log_line(
-        "AUTO_VERDICT scored=%d reassessed=%d changed=%d accepted=%d unresolved=%d auto_approved=%d pending=%d"
+        "AUTO_VERDICT scored=%d reassessed=%d changed=%d accepted=%d unresolved=%d auto_approved=%d moved_for_date_pending=%d pending=%d"
         % (
             stats["fields_scored"], stats["fields_reassessed"], stats["fields_changed"],
             stats["auto_accepted_fields"], stats["unresolved_fields"],
-            len(stats["auto_approved_groups"]), stats["pending_groups_after"],
+            len(stats["auto_approved_groups"]), len(stats.get("value_passed_files_moved", [])),
+            stats["pending_groups_after"],
         )
     )
     return stats
@@ -603,6 +612,51 @@ def move_files_for_group(group: dict[str, Any], state: dict[str, Any]) -> dict[s
     return {"moved": moved, "skipped": skipped, "missing": missing}
 
 
+def move_value_passed_files() -> dict[str, Any]:
+    """Move images whose values passed the verdict, even while their date is still pending.
+
+    The visit remains in pending.json until its date is complete. Moving the
+    source image to LAB_VALID separates "needs a date" from "needs value work".
+    """
+    ensure_dirs()
+    state = load_state()
+    pending = load_pending()
+    moved: list[str] = []
+    skipped: list[str] = []
+    missing: list[str] = []
+    for group in pending.get("groups", []):
+        if not group.get("auto_value_ready"):
+            continue
+        group_moved: list[str] = []
+        for detail in group.get("source_details", []):
+            name = detail.get("name") or ""
+            image_hash = detail.get("sha256") or ""
+            source = INBOX / name
+            destination = VALID / name
+            if destination.exists():
+                if image_hash and sha256_file(destination) == image_hash:
+                    skipped.append(name)
+                    entry = state.get("files", {}).get(image_hash)
+                    if entry and entry.get("status") != "MOVED":
+                        entry["file_location"] = "LAB_VALID"
+                continue
+            if not source.exists():
+                missing.append(name)
+                continue
+            shutil.move(str(source), str(destination))
+            moved.append(destination.name)
+            group_moved.append(destination.name)
+            entry = state.get("files", {}).get(image_hash)
+            if entry:
+                entry["file_location"] = "LAB_VALID"
+                entry["moved_for_value_verdict_at"] = now_iso()
+        if group_moved:
+            group["files_moved_for_verdict"] = sorted(
+                set(group.get("files_moved_for_verdict", [])) | set(group_moved)
+            )
+    save_json(PENDING, pending)
+    save_json(STATE, state)
+    return {"moved": moved, "skipped": skipped, "missing": missing}
 def approve_group(
     record_id: str,
     note: str = "",
@@ -653,6 +707,26 @@ def approve_group(
     return {"group": group, "move": move_result}
 
 
+def _restore_value_passed_files(group: dict[str, Any], state: dict[str, Any]) -> None:
+    """A rejected date-pending visit must not leave its images in LAB_VALID."""
+    for detail in group.get("source_details", []):
+        name = detail.get("name") or ""
+        image_hash = detail.get("sha256") or ""
+        source = VALID / name
+        destination = INBOX / name
+        if not source.exists():
+            continue
+        if destination.exists():
+            if image_hash and sha256_file(destination) == image_hash:
+                continue
+            destination = INBOX / ("%s_%s" % (image_hash[:8], name))
+        shutil.move(str(source), str(destination))
+        entry = state.get("files", {}).get(image_hash)
+        if entry:
+            entry["file_location"] = "LAB_INBOX"
+            entry.pop("moved_for_value_verdict_at", None)
+
+
 def reject_group(record_id: str, note: str = "") -> dict[str, Any]:
     pending = load_pending()
     state = load_state()
@@ -667,6 +741,7 @@ def reject_group(record_id: str, note: str = "") -> dict[str, Any]:
     group["review_note"] = note or ""
     group.pop("approved_at", None)
     group.pop("approved_by", None)
+    _restore_value_passed_files(group, state)
     _update_state_for_group(state, group, "REJECTED")
     rejected.append(group)
     pending["groups"] = [item for item in pending.get("groups", []) if item.get("id") != record_id]
@@ -867,6 +942,10 @@ def monitor_summary() -> dict[str, Any]:
         "inbox_files": len(files),
         "new_files": new_count,
         "pending_groups": len(pending.get("groups", [])),
+        "date_pending_groups": len([
+            g for g in pending.get("groups", [])
+            if g.get("auto_value_ready") and not (g.get("date") and not g.get("date_needs_review"))
+        ]),
         "approved_groups": len(load_approved()),
         "valid_files": len([p for p in VALID.iterdir() if p.is_file()]) if VALID.exists() else 0,
         "status_counts": counts,

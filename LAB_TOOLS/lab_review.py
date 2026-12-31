@@ -156,6 +156,8 @@ def main() -> int:
             print("Auto Verdict ผ่าน %d ค่า · unresolved %d ค่า · อนุมัติอัตโนมัติ %d กลุ่ม · รอวันที่ %d กลุ่ม · คิวคงเหลือ %d กลุ่ม"
                   % (stats["auto_accepted_fields"], stats["unresolved_fields"], len(stats["auto_approved_groups"]),
                      len(stats["date_waiting_groups"]), stats["pending_groups_after"]))
+            print("ย้ายภาพของกลุ่มที่ผ่านค่าแล้วแต่ยังรอวันที่เข้า LAB_VALID: %d ไฟล์"
+                  % len(stats.get("value_passed_files_moved", [])))
             if stats["unresolved_groups"]:
                 print("ต้องประเมินเพิ่ม:", ", ".join(stats["unresolved_groups"]))
             if stats["auto_approval_errors"]:
