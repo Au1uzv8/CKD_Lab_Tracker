@@ -99,6 +99,9 @@ Archive ล่าสุดอยู่ที่ `.lab_runtime/archive_old/ignore
 - ไฟล์ Local: `.lab_runtime/general.json`, `.lab_runtime/export/general-approved.json`, `assets/data/ocr-general-approved.js`
 - หน้าเว็บมีปุ่ม “นำเข้านัดหมายจาก OCR” ที่การ์ดนัดหมาย และหน้าสรุป General OCR ในแท็บ OCR นำร่อง
 - การนำเข้าจะเก็บใน `DB.appointments`/`DB.visits`/`DB.encounters`/`DB.diagnoses`/`DB.allergies` และ `localStorage` ของเบราว์เซอร์นั้นเท่านั้น
+- ภาพ General OCR 5 ไฟล์ถูกย้ายออกจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` แล้ว; `LAB_INBOX` ว่างและพร้อมรับ Batch ใหม่
+- เมื่อเปิดผ่าน `file:` หรือ `localhost` หน้าเว็บจะ Auto Load General Export และรวมนัดหมายเข้าสู่ Dashboard อัตโนมัติ
+- `lab_scan.py` ประมวลผล General OCR ต่อจาก Lab และย้ายภาพ General ที่รู้จักออกจาก `LAB_INBOX` อัตโนมัติ
 
 ## Anchor Library
 

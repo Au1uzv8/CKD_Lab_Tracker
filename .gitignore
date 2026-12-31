@@ -2,6 +2,7 @@
 Source/
 LAB_INBOX/
 LAB_VALID/
+LAB_GENERAL_VALID/
 LAB_REJECTED/
 .lab_runtime/
 assets/data/lab-ocr-approved.js

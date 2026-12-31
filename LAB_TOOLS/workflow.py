@@ -1152,6 +1152,10 @@ def monitor_summary() -> dict[str, Any]:
         ]),
         "approved_groups": len(load_approved()),
         "non_core_groups": len(load_non_core()),
+        "general_archived_files": sum(
+            1 for entry in known.values()
+            if entry.get("status") == "GENERAL_ARCHIVED"
+        ),
         "valid_files": len([p for p in VALID.iterdir() if p.is_file()]) if VALID.exists() else 0,
         "status_counts": counts,
     }

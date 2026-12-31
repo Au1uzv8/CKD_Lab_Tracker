@@ -1606,7 +1606,7 @@ function pickGeneralFileForAppointments(){
  },false);
  document.body.appendChild(input);input.click();
 }
-function saveGeneralOCRToApp(){
+function saveGeneralOCRToApp(silent){
  if(!OCR_GENERAL_DATA){ocrGenSetStatus(ocrLabel('ยังไม่ได้โหลดข้อมูล General OCR','Load General OCR data first.'),true);return;}
  var r=OCR_GENERAL_DATA.records||{},added=0,replaced=0;
  function upsert(collection,item){
@@ -1622,9 +1622,26 @@ function saveGeneralOCRToApp(){
  var en=r.encounters||[];for(i=0;i<en.length;i++)upsert('encounters',en[i]);
  var dx=r.diagnoses||[];for(i=0;i<dx.length;i++)upsert('diagnoses',dx[i]);
  var al=r.allergies||[];for(i=0;i<al.length;i++)upsert('allergies',al[i]);
- save();renderAll();go('dash');
- ocrGenSetStatus(ocrLabel('บันทึกนัดหมายและเหตุการณ์ลงแอปแล้ว ('+added+' ใหม่ / '+replaced+' อัปเดต) · ไม่ได้เขียน Google Sheet','Appointments and events saved to the app ('+added+' new / '+replaced+' updated) · Google Sheet not modified.'),false);
- alert(ocrLabel('บันทึกนัดหมาย/เหตุการณ์ลงแอปแล้ว '+added+' รายการใหม่ และอัปเดต '+replaced+' รายการ','Saved to the app: '+added+' new and '+replaced+' updated records.'));
+ save();renderAll();
+ if(!silent){
+  go('dash');
+  ocrGenSetStatus(ocrLabel('บันทึกนัดหมายและเหตุการณ์ลงแอปแล้ว ('+added+' ใหม่ / '+replaced+' อัปเดต) · ไม่ได้เขียน Google Sheet','Appointments and events saved to the app ('+added+' new / '+replaced+' updated) · Google Sheet not modified.'),false);
+  alert(ocrLabel('บันทึกนัดหมาย/เหตุการณ์ลงแอปแล้ว '+added+' รายการใหม่ และอัปเดต '+replaced+' รายการ','Saved to the app: '+added+' new and '+replaced+' updated records.'));
+ }
+}
+function autoLoadGeneralForApp(){
+ var host=location.hostname||'';
+ if(location.protocol!=='file:'&&host!=='localhost'&&host!=='127.0.0.1')return;
+ var previous=document.getElementById('ocrGeneralAutoScript');
+ if(previous&&previous.parentNode)previous.parentNode.removeChild(previous);
+ var s=document.createElement('script');s.id='ocrGeneralAutoScript';s.async=true;
+ s.onload=function(){
+  if(window.OCR_GENERAL_APPROVED&&loadGeneralPayload(window.OCR_GENERAL_APPROVED))saveGeneralOCRToApp(true);
+  if(s.parentNode)s.parentNode.removeChild(s);
+ };
+ s.onerror=function(){if(s.parentNode)s.parentNode.removeChild(s);};
+ s.src='assets/data/ocr-general-approved.js?v='+Date.now();
+ document.head.appendChild(s);
 }
 
 /* ========== 16. นำทาง ========== */
@@ -1726,6 +1743,7 @@ window.addEventListener('resize',function(){
 setDept(DEPT);
 updateSheetUI();
 startSheetSync();
+autoLoadGeneralForApp();
 go('dash');
 
 }catch(err){showErr(err&&err.message?err.message:String(err));}

@@ -19,6 +19,7 @@ Project-level instructions. User-level instructions still apply.
 - Batch ใหม่ทั้งหมดของวันเดียวกัน: ใช้ Batch Context ตาม `workflow.py`; ห้ามเหมารวมเมื่อพบหลายวันที่ไม่ตรงกัน
 - General OCR (`general_parser.py`, `lab_general.py`) ใช้สำหรับนัดหมาย/การรักษา/การวินิจฉัย/แพ้ยา; ห้ามรวมผล Lab และ General เข้าด้วยกันโดยไม่ตั้งใจ
 - ข้อมูล General OCR ต้องอยู่ใน Local Runtime/Export และ `localStorage` ของเบราว์เซอร์เท่านั้น ห้าม Commit หรือเขียน Google Sheet
+- ภาพ General ที่รู้จักต้องถูกย้ายจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` หลังประมวลผล; `LAB_INBOX` ต้องว่างพร้อมรับ Batch ใหม่
 - ห้ามใส่ Token, API URL, Service Account หรือข้อมูลผู้ป่วยจริงใน repo
 - ห้ามใช้ชื่อไฟล์หรือชื่อโฟลเดอร์เป็นวันที่ทางการแพทย์
 - Auto Verdict ต้องใช้ Context Score และ Crop Recheck ตาม `verdict.py`; ห้ามลดกฎเหลือใช้ OCR Confidence เดียว และห้ามเพิ่ม approve-all

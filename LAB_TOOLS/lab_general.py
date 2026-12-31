@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import sys
 from datetime import date as Date, datetime, timezone
 from pathlib import Path
@@ -15,9 +16,20 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from config import ENGINE_NAME, EXPORT, IMAGE_EXTENSIONS, INBOX, ROOT, RUNTIME, ensure_dirs  # noqa: E402
+from config import (  # noqa: E402
+    ENGINE_NAME,
+    EXPORT,
+    GENERAL_VALID,
+    IMAGE_EXTENSIONS,
+    INBOX,
+    ROOT,
+    RUNTIME,
+    STATE,
+    ensure_dirs,
+)
 from general_parser import parse_general_lines  # noqa: E402
-from ocr_engine import read_image  # noqa: E402
+from ocr_engine import read_image, sha256_file  # noqa: E402
+from store import default_state, load_json, now_iso, save_json  # noqa: E402
 
 
 def _id(prefix: str, *parts: Any) -> str:
@@ -80,6 +92,9 @@ def _encounter_from_visit(visit: dict[str, Any]) -> dict[str, Any]:
 def scan_general(source: Path | None = None) -> dict[str, Any]:
     ensure_dirs()
     source = source or INBOX
+    previous = load_json(RUNTIME / "general.json", {})
+    previous_records = previous.get("records", {}) if isinstance(previous, dict) else {}
+    previous_screens = previous.get("screens", []) if isinstance(previous, dict) else []
     files = sorted(
         p for p in source.iterdir()
         if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
@@ -97,11 +112,11 @@ def scan_general(source: Path | None = None) -> dict[str, Any]:
         visits.extend(parsed.get("visits", []))
         diagnoses.extend(parsed.get("diagnoses", []))
         allergies.extend(parsed.get("allergies", []))
-    appointments = _merge_by_id(appointments)
+    appointments = _merge_by_id(list(previous_records.get("appointments", [])) + appointments)
     appointments.sort(key=lambda item: (item.get("date") or "", item.get("time") or "", item.get("dept") or ""))
-    visits = _merge_visits(visits)
+    visits = _merge_visits(list(previous_records.get("visits", [])) + visits)
     visits.sort(key=lambda item: (item.get("date") or "", item.get("time") or "", item.get("dept") or ""))
-    diagnoses = _merge_by_id(diagnoses)
+    diagnoses = _merge_by_id(list(previous_records.get("diagnoses", [])) + diagnoses)
     for diagnosis in diagnoses:
         code = diagnosis.get("code") or ""
         diagnosis["domain"] = {
@@ -110,7 +125,7 @@ def scan_general(source: Path | None = None) -> dict[str, Any]:
             "N18.9": "ckd",
             "I10": "hypertension",
         }.get(code, "general")
-    allergies = _merge_by_id(allergies)
+    allergies = _merge_by_id(list(previous_records.get("allergies", [])) + allergies)
     today = Date.today().isoformat()
     upcoming = [item for item in appointments if (item.get("date") or "") >= today]
     encounters = [_encounter_from_visit(visit) for visit in visits]
@@ -126,7 +141,7 @@ def scan_general(source: Path | None = None) -> dict[str, Any]:
             "diagnoses": diagnoses,
             "allergies": allergies,
         },
-        "screens": screens,
+        "screens": _merge_by_id(previous_screens + screens, id_key="file"),
     }
     (RUNTIME / "general.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -154,7 +169,45 @@ def scan_general(source: Path | None = None) -> dict[str, Any]:
         "allergies": len(allergies),
         "bridge": str(bridge),
         "now": today,
+        "screens_detail": screens,
     }
+
+
+def archive_general_processed(screen_details: list[dict[str, Any]]) -> dict[str, Any]:
+    """Move recognized general-record images out of LAB_INBOX after they have been saved."""
+    ensure_dirs()
+    state = load_json(STATE, default_state())
+    recognized = {"appointment_list", "history_list", "treatment_detail", "diagnosis", "allergy"}
+    moved: list[str] = []
+    skipped: list[str] = []
+    for item in screen_details:
+        if item.get("screen") not in recognized:
+            continue
+        name = item.get("file") or ""
+        source = INBOX / name
+        destination = GENERAL_VALID / name
+        if not source.exists():
+            skipped.append(name)
+            continue
+        image_hash = sha256_file(source)
+        if destination.exists():
+            if image_hash and sha256_file(destination) == image_hash:
+                source.unlink()
+                skipped.append(name)
+                continue
+            destination = GENERAL_VALID / ("%s_%s" % (image_hash[:8], name))
+        shutil.move(str(source), str(destination))
+        moved.append(destination.name)
+        entry = state.setdefault("files", {}).setdefault(image_hash, {})
+        entry.setdefault("names", [name])
+        if name not in entry["names"]:
+            entry["names"].append(name)
+        entry["status"] = "GENERAL_ARCHIVED"
+        entry["file_location"] = "LAB_GENERAL_VALID"
+        entry["general_screen"] = item.get("screen")
+        entry["general_archived_at"] = now_iso()
+    save_json(STATE, state)
+    return {"moved": moved, "skipped": skipped}
 
 
 def main() -> int:
@@ -164,6 +217,7 @@ def main() -> int:
         pass
     parser = argparse.ArgumentParser(description="อ่านหน้าการวินิจฉัย/การรักษา/นัดหมาย/แพ้ยาแบบ Local")
     parser.add_argument("--source", default=str(INBOX), help="folder containing images")
+    parser.add_argument("--keep-files", action="store_true", help="ไม่ย้ายไฟล์ทั่วไปออกจาก LAB_INBOX")
     args = parser.parse_args()
     result = scan_general(Path(args.source))
     print("สแกนภาพทั่วไป %d ไฟล์" % result["files"])
@@ -172,9 +226,11 @@ def main() -> int:
           % (result["appointments"], result["upcoming_appointments"], result["visits"],
              result["diagnoses"], result["allergies"]))
     print("ส่งออกไฟล์:", result["bridge"])
+    if not args.keep_files and Path(args.source).resolve() == INBOX.resolve():
+        moved = archive_general_processed(result.get("screens_detail", []))
+        print("ย้ายไฟล์ General ที่ประมวลผลแล้วออกจาก LAB_INBOX: %d ไฟล์" % len(moved["moved"]))
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

@@ -16,6 +16,7 @@ Health Tracker สำหรับติดตามผลตรวจโรค�
 - ภาพต้นฉบับ PDF ไฟล์ OCR และผลลัพธ์ที่มีข้อมูลสุขภาพอยู่ใน `.gitignore` ทั้งหมด
 - ข้อมูลรอบเก่าทั้ง 195 ภาพถูก Archive ไป `.lab_runtime/archive_old/ignore_all_2026-12-31_092415/` แล้ว และ Reset คิว/โฟลเดอร์ทำงานให้ว่างเพื่อรอ Batch ใหม่
 - General OCR อ่านภาพนัดหมาย รายละเอียดการรักษา การวินิจฉัย และแพ้ยาได้แล้ว โดยพบนัดหมายล่วงหน้า 3 รายการจาก Batch ปัจจุบัน
+- ภาพ General OCR 5 ไฟล์ถูกย้ายออกจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` แล้ว; `LAB_INBOX` ว่างพร้อมรับ Batch ใหม่
 
 ## Context Verdict v2
 
@@ -81,6 +82,7 @@ Health Tracker สำหรับติดตามผลตรวจโรค�
 | `LAB_TOOLS/` | OCR, Anchors, Verdict, Crop Recheck และ Workflow บนเครื่อง |
 | `LAB_INBOX/` | ภาพใหม่ ภาพที่มีค่าติด unresolved และภาพ `NO_FIELDS` นอกขอบเขต (ไม่ commit) |
 | `LAB_VALID/` | ภาพที่ผ่านค่าทุกตัวแล้ว ไม่ว่าจะอนุมัติแล้วหรือยังรอวันที่ (ไม่ commit) |
+| `LAB_GENERAL_VALID/` | ภาพ General OCR ที่ประมวลผลแล้วและย้ายออกจาก Inbox (ไม่ commit) |
 | `Source/` | ภาพ PDF และหลักฐาน Original (ไม่ commit) |
 | `.lab_runtime/` | state, cache, log, backup, archive ของกลุ่มนอกแนวโน้มหลัก และ export (ไม่ commit) |
 | `tests/` | ชุดทดสอบด้วยข้อมูลสังเคราะห์ ไม่มีข้อมูลสุขภาพจริง |
@@ -148,6 +150,10 @@ $py = "D:\DSH-HOME\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.e
 2. เลือกไฟล์ `.lab_runtime/export/general-approved.json`
 3. ระบบจะรวมนัดหมาย/เหตุการณ์ไว้ใน `localStorage` ของเบราว์เซอร์นั้น และแสดงการ์ดนัดหมายล่วงหน้า
 4. ถ้าต้องการโหลดไฟล์ Local ซ้ำ ให้ใช้ปุ่มในแท็บ OCR นำร่อง
+
+เมื่อเปิดหน้าเว็บจากเครื่องนี้ (`file:` หรือ `localhost`) หน้าเว็บจะโหลด `assets/data/ocr-general-approved.js` และบันทึกนัดหมายเข้าสู่ `localStorage` ให้อัตโนมัติ หน้า GitHub Pages สาธารณะไม่มีไฟล์สุขภาพนี้ จึงต้องกดนำเข้า JSON หนึ่งครั้งต่อเบราว์เซอร์
+
+`lab_scan.py` จะเรียก General OCR และย้ายภาพประเภทนัดหมาย/การรักษา/การวินิจฉัย/แพ้ยาที่ประมวลผลแล้วออกจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` โดยอัตโนมัติ
 
 ข้อมูล General OCR ไม่ถูก Commit และไม่ถูกส่งขึ้น GitHub เพราะเป็นข้อมูลสุขภาพ
 

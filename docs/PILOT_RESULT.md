@@ -11,6 +11,8 @@
 - General OCR พบ upcoming appointments 3 รายการ, visits 3 รายการ, diagnoses 1 รายการ และ allergies 2 รายการ
 - ข้อมูลถูกส่งออกเป็น Local Export และไฟล์สำหรับนำเข้าในหน้าเว็บ โดยไม่ Commit และไม่เขียน Google Sheet
 - ตำแหน่งข้อมูล: `.lab_runtime/general.json` และ `.lab_runtime/export/general-approved.json`
+- ภาพทั้ง 5 ถูกย้ายออกจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` แล้ว; `LAB_INBOX` ว่างพร้อมรับ Batch ใหม่
+- เมื่อเปิดหน้าเว็บผ่าน `file:` หรือ `localhost` ระบบ Auto Load และบันทึกนัดหมายเข้าสู่ Dashboard
 
 ## ขอบเขตและโมเดล
 

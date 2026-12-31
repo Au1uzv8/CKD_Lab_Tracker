@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 2026-12-31 — Auto Save นัดหมายและเคลียร์ภาพ General ออกจาก Inbox
+
+- เพิ่ม `GENERAL_VALID` และย้ายภาพ General OCR 5 ไฟล์จาก `LAB_INBOX` ไป `LAB_GENERAL_VALID`
+- `LAB_INBOX` กลับมาเป็น 0 ไฟล์พร้อมรับ Batch ใหม่
+- หน้าเว็บ Auto Load `ocr-general-approved.js` และบันทึกนัดหมาย/เหตุการณ์ลง `localStorage` อัตโนมัติเมื่อเปิดจาก `file:` หรือ `localhost`
+- หน้า GitHub Pages สาธารณะยังต้องกดนำเข้า JSON หนึ่งครั้งต่อเบราว์เซอร์ เนื่องจากไม่ Commit ข้อมูลสุขภาพ
+- `lab_scan.py` เรียก General OCR และย้ายไฟล์ General ที่ประมวลผลแล้วออกจาก Inbox อัตโนมัติ
+- ข้อมูล General เดิมถูก Merge เก็บไว้เมื่อมี Batch ใหม่; ไม่ล้างนัดหมายเดิมเมื่อไม่พบหน้า General ใหม่
+- Synthetic tests ผ่าน 47 รายการ
+- ยังไม่มีการเขียน Google Sheet
+
 ## 2026-12-31 — General OCR สำหรับนัดหมาย การรักษา การวินิจฉัย และแพ้ยา
 
 - เพิ่ม `general_parser.py` และ `lab_general.py` สำหรับภาพ General Medical Record
