@@ -37,6 +37,8 @@ def main() -> int:
                  statuses.get("REJECTED", 0), statuses.get("ERROR", 0)))
         if summary["date_pending_groups"]:
             print("ภาพของกลุ่มที่ผ่านค่าทุกตัวแล้วแต่ยังรอวันที่ อยู่ใน LAB_VALID แล้ว (ยังไม่ถือว่าอนุมัติ)")
+        if summary.get("non_core_groups"):
+            print("กลุ่มค่าลำดับรองที่ไม่มีค่าหลัก: %d กลุ่ม ถูกเก็บถาวรในเครื่องและไม่ค้างในคิว (ไม่นับเป็นตัวชี้วัดแนวโน้มหลัก)" % summary["non_core_groups"])
         print("สถานะ: ยังไม่มีการเขียน Google Sheet · ไฟล์ที่ไม่อยู่ในขอบเขตจะค้างใน INBOX ตามแบบ SLIP")
         if args.finalize:
             result = summary["finalize"]

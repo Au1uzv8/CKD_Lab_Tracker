@@ -16,6 +16,7 @@ EXPORT = RUNTIME / "export"
 STATE = RUNTIME / "state.json"
 PENDING = RUNTIME / "pending.json"
 APPROVED = RUNTIME / "approved.json"
+NON_CORE = RUNTIME / "non_core.json"
 LOG = RUNTIME / "lab_scan.log"
 LAST_SCAN = RUNTIME / "last_scan.json"
 REVIEW_LOG = RUNTIME / "review_log.jsonl"
@@ -41,4 +42,3 @@ def rel(path: Path) -> str:
         return path.resolve().relative_to(ROOT).as_posix()
     except ValueError:
         return path.name
-

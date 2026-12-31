@@ -70,7 +70,7 @@ def list_groups() -> int:
                 _flags(group),
             ))
     print("\nคำสั่ง: --show ID | --rescore | --set-date ID YYYY-MM-DD | --approve ID [--note ...] | --reject ID [--note ...] | --publish")
-    print("ค่าที่ผ่าน Context Verdict จะไม่รอตรวจค่าโดยมนุษย์ · รายการที่ไม่มีวันที่จะค้างเพื่อกำหนดวันที่ · ไม่มีการเขียน Google Sheet")
+    print("คิวหลักยึดค่าสำคัญของโรคตาม P0_CORE · ค่าลำดับรองที่ขัดแย้งจะถูกข้าม · รายการที่ไม่มีวันที่จะค้างเพื่อกำหนดวันที่ · ไม่มีการเขียน Google Sheet")
     return 0
 
 
@@ -153,9 +153,11 @@ def main() -> int:
             stats = apply_auto_verdicts(reassess=True, auto_approve=True)
             print("ประเมินบริบท %d ค่า · ประเมินซ้ำด้วย Crop OCR %d ค่า · เปลี่ยนค่าจากหลักฐานใหม่ %d ค่า"
                   % (stats["fields_scored"], stats["fields_reassessed"], stats["fields_changed"]))
-            print("Auto Verdict ผ่าน %d ค่า · unresolved %d ค่า · อนุมัติอัตโนมัติ %d กลุ่ม · รอวันที่ %d กลุ่ม · คิวคงเหลือ %d กลุ่ม"
-                  % (stats["auto_accepted_fields"], stats["unresolved_fields"], len(stats["auto_approved_groups"]),
-                     len(stats["date_waiting_groups"]), stats["pending_groups_after"]))
+            print("Auto Verdict ผ่าน %d ค่า · unresolved เฉพาะค่าหลัก %d ค่า · ข้ามค่าลำดับรอง %d ค่า"
+                  % (stats["auto_accepted_fields"], stats["unresolved_fields"], stats["skipped_low_priority_fields"]))
+            print("อนุมัติอัตโนมัติ %d กลุ่ม · รอวันที่ %d กลุ่ม · กลุ่มไม่มีค่าหลักที่เก็บถาวร %d กลุ่ม · คิวคงเหลือ %d กลุ่ม"
+                  % (len(stats["auto_approved_groups"]), len(stats["date_waiting_groups"]),
+                     len(stats.get("non_core_groups_archived", [])), stats["pending_groups_after"]))
             print("ย้ายภาพของกลุ่มที่ผ่านค่าแล้วแต่ยังรอวันที่เข้า LAB_VALID: %d ไฟล์"
                   % len(stats.get("value_passed_files_moved", [])))
             if stats["unresolved_groups"]:

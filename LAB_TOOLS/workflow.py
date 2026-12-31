@@ -13,6 +13,7 @@ from config import (
     ENGINE_NAME,
     INBOX,
     LAST_SCAN,
+    NON_CORE,
     PENDING,
     ROOT,
     RUNTIME,
@@ -22,9 +23,16 @@ from config import (
 )
 from ocr_engine import read_image, sha256_file
 from parser import fingerprint_for, merge_field_candidates, parse_document
+from priority import (
+    CORE_TREND_KEYS,
+    core_fields_accepted,
+    core_fields_unresolved,
+    core_keys,
+    priority_for,
+)
 from schema import FIELDS, FIELD_BY_KEY
 from store import default_pending, default_state, load_json, log_line, now_iso, save_json
-from verdict import all_fields_accepted, score_reading, summarize_verdicts
+from verdict import score_reading, summarize_verdicts
 
 REJECTED = RUNTIME / "rejected.json"
 
@@ -54,6 +62,11 @@ def load_rejected() -> list[dict[str, Any]]:
     return data if isinstance(data, list) else []
 
 
+def load_non_core() -> list[dict[str, Any]]:
+    data = load_json(NON_CORE, [])
+    return data if isinstance(data, list) else []
+
+
 def image_files() -> list[Path]:
     from config import IMAGE_EXTENSIONS
 
@@ -70,7 +83,11 @@ def _confidence_summary(group: dict[str, Any]) -> float | None:
 def _refresh_group(group: dict[str, Any]) -> None:
     """Recompute derived item/index fields after any merge or edit."""
     meta_map = group.setdefault("field_meta", {})
-    group["items"] = {key: meta["value"] for key, meta in meta_map.items() if key in FIELD_BY_KEY}
+    scored = any("accepted" in meta for meta in meta_map.values())
+    group["items"] = {
+        key: meta["value"] for key, meta in meta_map.items()
+        if key in FIELD_BY_KEY and (not scored or meta.get("accepted"))
+    }
     reasons: set[str] = set()
     if not group["items"]:
         reasons.add("no_supported_fields")
@@ -91,7 +108,11 @@ def _refresh_group(group: dict[str, Any]) -> None:
     )
     group["mean_confidence"] = _confidence_summary(group)
     group["value_verdicts"] = summarize_verdicts(meta_map)
-    group["auto_value_ready"] = all_fields_accepted(meta_map)
+    group["core_keys"] = core_keys(meta_map)
+    group["priority_map"] = {key: priority_for(key) for key in meta_map}
+    group["core_ready"] = core_fields_accepted(meta_map)
+    group["auto_value_ready"] = group["core_ready"]
+    group["core_unresolved"] = core_fields_unresolved(meta_map)
     group["updated_at"] = now_iso()
 
 
@@ -253,7 +274,7 @@ def scan_inbox(recheck: bool = False, auto_verdict: bool = True) -> dict[str, An
                 names.append(path.name)
                 entry["names"] = names
             status = str(entry.get("status") or "")
-            if status in {"PENDING", "APPROVED", "MOVED"}:
+            if status in {"PENDING", "APPROVED", "MOVED", "NON_CORE"}:
                 continue
             if status in {"NO_FIELDS", "REJECTED", "ERROR"} and not recheck:
                 continue
@@ -463,9 +484,12 @@ def apply_auto_verdicts(*, reassess: bool = True, auto_approve: bool = True) -> 
         "fields_changed": 0,
         "auto_accepted_fields": 0,
         "unresolved_fields": 0,
+        "skipped_low_priority_fields": 0,
         "auto_approved_groups": [],
         "unresolved_groups": [],
         "date_waiting_groups": [],
+        "non_core_groups": [],
+        "non_core_groups_archived": [],
         "auto_approval_errors": [],
         "value_passed_files_moved": [],
         "value_passed_files_skipped": [],
@@ -473,7 +497,10 @@ def apply_auto_verdicts(*, reassess: bool = True, auto_approve: bool = True) -> 
     for group in pending.get("groups", []):
         meta_map = group.setdefault("field_meta", {})
         parsed_sources: dict[str, dict[str, Any] | None] = {}
-        if reassess and any(not m.get("accepted", False) for m in meta_map.values()):
+        if reassess and any(
+            not meta.get("accepted", False) and key in CORE_TREND_KEYS
+            for key, meta in meta_map.items()
+        ):
             for name in group.get("source_files", []):
                 path = INBOX / name
                 if not path.exists():
@@ -491,7 +518,7 @@ def apply_auto_verdicts(*, reassess: bool = True, auto_approve: bool = True) -> 
                 continue
             verdict = score_reading(field, meta)
             stats["fields_scored"] += 1
-            if reassess and not verdict["accepted"]:
+            if reassess and not verdict["accepted"] and key in CORE_TREND_KEYS:
                 new_meta, reassessment = _reassess_field_from_crops(group, key, meta, parsed_sources)
                 if reassessment is not None:
                     stats["fields_reassessed"] += 1
@@ -506,17 +533,25 @@ def apply_auto_verdicts(*, reassess: bool = True, auto_approve: bool = True) -> 
                         verdict = score_reading(field, meta)
                 else:
                     verdict = score_reading(field, meta)
-            if not verdict["accepted"] and reassess:
-                verdict["verdict"] = "UNRESOLVED"
-            _set_field_verdict(meta, verdict)
-            if verdict["accepted"]:
-                stats["auto_accepted_fields"] += 1
+            if not verdict["accepted"]:
+                if key in CORE_TREND_KEYS:
+                    if reassess:
+                        verdict["verdict"] = "UNRESOLVED"
+                    stats["unresolved_fields"] += 1
+                else:
+                    verdict["verdict"] = "SKIPPED_LOW_PRIORITY"
+                    stats["skipped_low_priority_fields"] += 1
             else:
-                stats["unresolved_fields"] += 1
+                stats["auto_accepted_fields"] += 1
+            _set_field_verdict(meta, verdict)
+            meta["blocking"] = key in CORE_TREND_KEYS and not verdict["accepted"]
+            if not verdict["accepted"] and key not in CORE_TREND_KEYS:
+                meta["needs_review"] = False
 
         _refresh_group(group)
-        all_ok = bool(meta_map) and all(m.get("accepted") for m in meta_map.values())
-        if all_ok:
+        if not group.get("core_keys"):
+            stats["non_core_groups"].append(group.get("id"))
+        elif group.get("core_ready"):
             if group.get("date") and not group.get("date_needs_review"):
                 pass
             else:
@@ -527,6 +562,9 @@ def apply_auto_verdicts(*, reassess: bool = True, auto_approve: bool = True) -> 
     save_json(PENDING, pending)
 
     if auto_approve:
+        archive_result = archive_non_core_groups()
+        stats["non_core_groups_archived"] = archive_result["archived"]
+        stats["non_core_files_moved"] = archive_result["files_moved"]
         # Re-read the saved pending file inside approve_group for each visit.
         for group in pending.get("groups", []):
             if not (group.get("auto_value_ready") and group.get("date") and not group.get("date_needs_review")):
@@ -556,10 +594,11 @@ def apply_auto_verdicts(*, reassess: bool = True, auto_approve: bool = True) -> 
     stats["pending_groups_after"] = len(load_pending().get("groups", []))
     stats["approved_groups_after"] = len(load_approved())
     log_line(
-        "AUTO_VERDICT scored=%d reassessed=%d changed=%d accepted=%d unresolved=%d auto_approved=%d moved_for_date_pending=%d pending=%d"
+        "AUTO_VERDICT scored=%d reassessed=%d changed=%d accepted=%d unresolved_core=%d skipped_low=%d non_core=%d auto_approved=%d moved_for_date_pending=%d pending=%d"
         % (
             stats["fields_scored"], stats["fields_reassessed"], stats["fields_changed"],
             stats["auto_accepted_fields"], stats["unresolved_fields"],
+            stats["skipped_low_priority_fields"], len(stats.get("non_core_groups_archived", [])),
             len(stats["auto_approved_groups"]), len(stats.get("value_passed_files_moved", [])),
             stats["pending_groups_after"],
         )
@@ -657,6 +696,43 @@ def move_value_passed_files() -> dict[str, Any]:
     save_json(PENDING, pending)
     save_json(STATE, state)
     return {"moved": moved, "skipped": skipped, "missing": missing}
+
+
+def archive_non_core_groups() -> dict[str, Any]:
+    """Remove groups with no core-trend field from pending and keep them in a local archive."""
+    ensure_dirs()
+    pending = load_pending()
+    state = load_state()
+    archive = load_non_core()
+    keep: list[dict[str, Any]] = []
+    archived_ids: list[str] = []
+    moved_all: list[str] = []
+    for group in pending.get("groups", []):
+        if core_keys(group.get("field_meta", {})):
+            keep.append(group)
+            continue
+        group["status"] = "NON_CORE_ARCHIVED"
+        group["archived_at"] = now_iso()
+        group["archive_reason"] = "no_core_trend_fields"
+        move_result = move_files_for_group(group, state)
+        group["move_result"] = move_result
+        for image_hash in group.get("source_hashes", []):
+            entry = state.setdefault("files", {}).setdefault(image_hash, {})
+            entry["status"] = "NON_CORE"
+            entry["file_location"] = "LAB_VALID"
+            entry["record_id"] = group.get("id")
+            entry["archived_at"] = group["archived_at"]
+        moved_all.extend(move_result["moved"])
+        archive.append(group)
+        archived_ids.append(group.get("id"))
+    if archived_ids:
+        pending["groups"] = keep
+        save_json(PENDING, pending)
+        save_json(STATE, state)
+        save_json(NON_CORE, archive)
+    return {"archived": archived_ids, "files_moved": moved_all}
+
+
 def approve_group(
     record_id: str,
     note: str = "",
@@ -947,6 +1023,7 @@ def monitor_summary() -> dict[str, Any]:
             if g.get("auto_value_ready") and not (g.get("date") and not g.get("date_needs_review"))
         ]),
         "approved_groups": len(load_approved()),
+        "non_core_groups": len(load_non_core()),
         "valid_files": len([p for p in VALID.iterdir() if p.is_file()]) if VALID.exists() else 0,
         "status_counts": counts,
     }

@@ -348,7 +348,7 @@ def parse_numeric_crop(
 
 
 def summarize_verdicts(field_meta: dict[str, Any]) -> dict[str, int]:
-    counts = {"AUTO_ACCEPT": 0, "REASSESS": 0, "UNRESOLVED": 0}
+    counts = {"AUTO_ACCEPT": 0, "REASSESS": 0, "UNRESOLVED": 0, "SKIPPED_LOW_PRIORITY": 0}
     for meta in field_meta.values():
         verdict = meta.get("verdict") or (meta.get("context_verdict") or {}).get("verdict") or "REASSESS"
         if verdict in counts:

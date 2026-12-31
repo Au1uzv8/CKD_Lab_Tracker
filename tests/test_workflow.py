@@ -43,13 +43,23 @@ def ocr_for_name(name: str) -> dict:
     return {"lines": lines, "seconds": 0.01, "engine": config.ENGINE_NAME}
 
 
-def ocr_usg_ambiguous() -> dict:
+def ocr_cr_ambiguous() -> dict:
     return {
         "lines": [
             line("วันที่รายงานผล 13 มกราคม 2569", 0),
-            line("Specific Gravity", 1, 10, 0.97),
-            line("1.o015", 1, 300, 0.836),
-            line("ค่าอ้างอิง [ 1.003 - 1.03 ]", 2, 200, 0.91),
+            line("Creatinine", 1, 10, 0.97),
+            line("1.9o mg/dL", 1, 300, 0.913),
+        ],
+        "seconds": 0.01,
+        "engine": config.ENGINE_NAME,
+    }
+
+
+def ocr_secondary_only() -> dict:
+    return {
+        "lines": [
+            line("Cholesterol 180 mg/dL", 0),
+            line("Triglyceride 120 mg/dL", 1),
         ],
         "seconds": 0.01,
         "engine": config.ENGINE_NAME,
@@ -171,26 +181,26 @@ class WorkflowTests(unittest.TestCase):
             "ok": True,
             "ambiguous": False,
             "confidence": 0.96,
-            "raw_ocr": "1.O15",
+            "raw_ocr": "1.90 mg/dL",
             "candidate": {
-                "value": 1.015, "raw_token": "1.O15", "repaired_token": "1.015",
-                "reasons": ["ocr_digit_repaired"], "valid_scale": True,
+                "value": 1.90, "raw_token": "1.90", "repaired_token": "1.90",
+                "reasons": [], "valid_scale": True,
                 "decimal_ok": True, "selection_score": 3.1,
             },
         }
-        with patch.object(workflow, "read_image", return_value=ocr_usg_ambiguous()):
+        with patch.object(workflow, "read_image", return_value=ocr_cr_ambiguous()):
             workflow.scan_inbox(auto_verdict=False)
-            first = workflow.load_pending()["groups"][0]["field_meta"]["usg"]["value"]
-            self.assertEqual(first, 1.0015)
+            first = workflow.load_pending()["groups"][0]["field_meta"]["cr"]["value"]
+            self.assertEqual(first, 1.90)
             with patch("recheck.recheck_numeric_crop", return_value=crop_result):
                 stats = workflow.apply_auto_verdicts(reassess=True, auto_approve=False)
         self.assertEqual(stats["fields_reassessed"], 1)
-        self.assertEqual(stats["fields_changed"], 1)
+        self.assertEqual(stats["fields_changed"], 0)
         group = workflow.load_pending()["groups"][0]
-        self.assertEqual(group["field_meta"]["usg"]["value"], 1.015)
-        self.assertEqual(group["field_meta"]["usg"]["verdict"], "AUTO_ACCEPT")
+        self.assertEqual(group["field_meta"]["cr"]["value"], 1.90)
+        self.assertEqual(group["field_meta"]["cr"]["verdict"], "AUTO_ACCEPT")
         self.assertTrue(group["auto_value_ready"])
-        self.assertEqual(group["field_meta"]["usg"]["reassessment"]["after"]["raw_ocr"], "1.O15")
+        self.assertEqual(group["field_meta"]["cr"]["reassessment"]["after"]["raw_ocr"], "1.90 mg/dL")
 
     def test_conflicting_series_is_reassessed_and_stays_unresolved_if_crops_disagree(self):
         (config.INBOX / "a.jpg").write_bytes(b"image-a")
@@ -233,6 +243,21 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse((config.VALID / "c.jpg").exists())
         self.assertEqual(workflow.load_pending()["groups"], [])
         self.assertEqual(len(workflow.load_rejected()), 1)
+
+    def test_secondary_only_group_is_archived_and_not_left_pending(self):
+        (config.INBOX / "d.jpg").write_bytes(b"image-d")
+        with patch.object(workflow, "read_image", return_value=ocr_secondary_only()):
+            summary = workflow.scan_inbox()
+        self.assertEqual(summary["auto_verdict"]["non_core_groups_archived"], ["lab-001"])
+        self.assertEqual(workflow.load_pending()["groups"], [])
+        archived = workflow.load_non_core()
+        self.assertEqual(len(archived), 1)
+        self.assertEqual(archived[0]["status"], "NON_CORE_ARCHIVED")
+        self.assertTrue((config.VALID / "d.jpg").exists())
+        self.assertFalse((config.INBOX / "d.jpg").exists())
+        entry = workflow.load_state()["files"][workflow.sha256_file(config.VALID / "d.jpg")]
+        self.assertEqual(entry["status"], "NON_CORE")
+        self.assertEqual(entry["file_location"], "LAB_VALID")
 
 
 if __name__ == "__main__":
