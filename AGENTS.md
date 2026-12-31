@@ -2,6 +2,8 @@
 
 Project-level instructions. User-level instructions still apply.
 
+Before starting a new session or after context loss, read [docs/CONTEXT_SUMMARY_2026-12-31.md](docs/CONTEXT_SUMMARY_2026-12-31.md) for the latest verified state, decisions and lessons. "End Topic" means create a Context Summary before context loss; it does not mean closing the conversation.
+
 ## ขอบเขต
 
 - โปรเจกต์นี้คือ Health Tracker สำหรับ CKD/จักษุกรรม แยกจาก 9AU-PORTFOLIO

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-31 — Context Summary สำหรับส่งต่อเซสชัน
+
+- เพิ่ม `docs/CONTEXT_SUMMARY_2026-12-31.md` สรุปสถานะ ปัญหา การตัดสินใจ และบทเรียนก่อน Context Loss
+- เพิ่มจุดอ้างอิง Context Summary ใน `README.md`, `AGENTS.md` และ `docs/PROJECT_CONTEXT.md`
+- ระบุความหมายของ "End Topic" ว่าคือการทำ Context Summary ไม่ใช่การปิดบทสนทนา
+
 ## 2026-12-31 — เผยแพร่นัดหมายอัตโนมัติและเคลียร์ Inbox รอบใหม่
 
 - ประมวลผลภาพใหม่ 4 ภาพใน `LAB_INBOX`: General Record 2 ภาพย้ายไป `LAB_GENERAL_VALID`; ภาพยานอกขอบเขต 2 ภาพย้ายไป `LAB_UNSUPPORTED`

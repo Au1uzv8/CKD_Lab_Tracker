@@ -1,5 +1,7 @@
 # Project Context — CKD Lab Tracker
 
+> สำหรับสถานะ ปัญหา และบทเรียนล่าสุดแบบครบถ้วน อ่าน [Context Summary 31 ธันวาคม 2026](CONTEXT_SUMMARY_2026-12-31.md)
+
 ## สถานะล่าสุด
 
 วันที่ 31 ธันวาคม 2026

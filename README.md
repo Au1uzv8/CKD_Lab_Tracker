@@ -1,5 +1,7 @@
 # CKD Lab Tracker
 
+> เริ่มเซสชันใหม่ อ่าน [Context Summary ล่าสุด](docs/CONTEXT_SUMMARY_2026-12-31.md) ก่อน เพื่อดูสถานะ ปัญหา และบทเรียนล่าสุด
+
 Health Tracker สำหรับติดตามผลตรวจโรคไตเรื้อรังและจักษุกรรม ยึดงานออกแบบปัจจุบันจาก 9AU-PORTFOLIO เป็น Baseline และแยกออกเป็น repo ของตัวเอง
 
 - หน้าเว็บ: https://au1uzv8.github.io/CKD_Lab_Tracker/CKD_Lab_Tracker.html
