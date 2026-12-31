@@ -27,6 +27,7 @@ Before starting a new session or after context loss, read [docs/CONTEXT_SUMMARY_
 - Auto Verdict ต้องใช้ Context Score และ Crop Recheck ตาม `verdict.py`; ห้ามลดกฎเหลือใช้ OCR Confidence เดียว และห้ามเพิ่ม approve-all
 - ห้ามใช้ Token ของ 9AU-PORTFOLIO กับข้อมูลสุขภาพ
 - ห้ามรัน OCR กับภาพจริงแล้วเขียนทับ `LAB` หรือ `eGFR_Tracker`
+- การซิงก์ Google Sheet ต้อง merge กับ `DB.records` ตามวันที่และแผนก ห้ามเขียน `DB.records` ทับทั้งชุด และต้องคงข้อมูลจากไฟล์เก่าที่ Sheet ไม่มี
 
 ## การทำงาน
 

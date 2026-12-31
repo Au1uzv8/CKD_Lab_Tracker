@@ -4,7 +4,7 @@
 
 - [x] ยึดหน้าเว็บที่ใช้งานอยู่เป็น Baseline
 - [x] แยก repo ใหม่ชื่อ `CKD_Lab_Tracker` แบบ public code-only
-- [x] ไม่นำภาพ PDF หรือข้อมูลสุขภาพขึ้น GitHub
+- [x] ไม่นำภาพ PDF หรือ Runtime OCR ขึ้น GitHub; General bridge และข้อมูลที่ผู้ใช้อนุมัติให้เผยแพร่ได้
 - [x] เพิ่ม OCR กลับเข้ามาแบบ Local Inbox ตามแนวทาง SLIP_INBOX
 - [x] ใช้ `LAB_INBOX`, `LAB_VALID`, `LAB_TOOLS`
 - [x] รอบนำร่องไม่เขียน Google Sheet
@@ -28,6 +28,8 @@
 - [x] Auto Load นัดหมายในหน้าเว็บจากทุกโดเมน รวมถึง GitHub Pages
 - [x] อนุญาตให้ Commit/Publish General appointment bridge ตามคำสั่งผู้ใช้ โดยยังไม่เขียน Google Sheet
 - [x] ย้ายภาพนอกขอบเขตที่ตรวจแล้วไป LAB_UNSUPPORTED และเคลียร์ LAB_INBOX
+- [x] ผสานข้อมูล Lab/Visit/Diagnosis/ยา/บันทึกรายวันจากไฟล์เก่าเมื่อข้อมูลในเบราว์เซอร์ขาด โดยไม่ทับข้อมูลใหม่
+- [x] Google Sheet Sync ต้อง merge กับ DB.records ห้ามเขียนทับผล Lab เดิมทั้งชุด
 
 ## ฟังก์ชันที่ต้องรักษาไว้
 

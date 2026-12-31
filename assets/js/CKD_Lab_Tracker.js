@@ -174,6 +174,45 @@ function normalizeMedicalDomains(){
  DB.diagnoses=DB.diagnoses||[];
  for(i=0;i<DB.diagnoses.length;i++){r=DB.diagnoses[i];if(r.code==='H40.1')r.domain='glaucoma';else if(r.code==='E11.9')r.domain='diabetes';else if(r.code==='N18.9')r.domain='ckd';else if(r.code==='I10')r.domain='hypertension';else if(r.code==='H02.4')r.domain='vision';else if(r.code==='Z13.1')r.domain='diabetes_screening';}
 }
+function labRecordKey(r){return String((r&&r.date)||'')+'|'+String((r&&r.dept)||'med');}
+function mergeLabRecords(base,extra,preferExtraItems){
+ var out=[],index={},i,r,k,cur,merged;
+ function add(rows,prefer){
+  rows=Array.isArray(rows)?rows:[];
+  for(i=0;i<rows.length;i++){
+   r=rows[i];if(!r||!r.date||!r.items)continue;k=labRecordKey(r);
+   if(index[k]===undefined){merged=Object.assign({},r);merged.items=Object.assign({},r.items);out.push(merged);index[k]=out.length-1;continue;}
+   cur=out[index[k]];merged=Object.assign({},r,cur);
+   merged.items=prefer?Object.assign({},cur.items||{},r.items||{}):Object.assign({},r.items||{},cur.items||{});
+   out[index[k]]=merged;
+  }
+ }
+ add(base,false);add(extra,!!preferExtraItems);return out;
+}
+function normRowTime(v){var m=String(v||'').match(/^(\d{1,2}):(\d{2})$/);return m?('0'+m[1]).slice(-2)+':'+m[2]:String(v||'').trim();}
+function seedRowKey(kind,row){
+ var d=String((row&&row.date)||''),dp=String((row&&row.dept)||'');
+ if(kind==='visits')return d+'|'+normRowTime(row.time)+'|'+dp;
+ if(kind==='diagnoses')return d+'|'+dp+'|'+String((row&&row.code)||'');
+ if(kind==='meds')return dp+'|'+String((row&&row.n)||'').trim().toLowerCase();
+ return d;
+}
+function mergeMissingRows(base,extra,kind){
+ var out=Array.isArray(base)?base.slice():[],seen={},i,r,k;
+ for(i=0;i<out.length;i++){k=seedRowKey(kind,out[i]);if(!seen[k])seen[k]=true;}
+ for(i=0;i<(extra||[]).length;i++){r=extra[i];k=seedRowKey(kind,r);if(!k||seen[k])continue;out.push(r);seen[k]=true;}
+ return out;
+}
+function restoreLegacyDefaults(db){
+ var base=seed();
+ if(!db||!Array.isArray(db.records))return db;
+ db.records=mergeLabRecords(db.records,base.records,false);
+ db.visits=mergeMissingRows(db.visits,base.visits,'visits');
+ db.diagnoses=mergeMissingRows(db.diagnoses,base.diagnoses,'diagnoses');
+ db.meds=mergeMissingRows(db.meds,base.meds,'meds');
+ db.daily=mergeMissingRows(db.daily,base.daily,'daily');
+ return db;
+}
 (function(){
  function hasRecords(obj){return !!obj && Array.isArray(obj.records) && obj.records.length > 0;}
  function parseJSON(raw){try{return raw?JSON.parse(raw):null;}catch(e){return null;}}
@@ -228,7 +267,9 @@ function migrate(d){
  for(var j=0;j<d.records.length;j++){if(!d.records[j].dept)d.records[j].dept='med';}
  return d;}
 DB=migrate(DB);
+restoreLegacyDefaults(DB);
 normalizeMedicalDomains();
+save();
 
 /* ========== Google Sheets: direct, read-only source of truth ========== */
 var GOOGLE_SHEET_ID='1SVhucgKI1arsTaalmwzm7YbonxCVMhiFK9aDCE3vJnc';
@@ -272,7 +313,7 @@ function readScenarioRows(table){var out=[],i,row,date,actual,best,worst;
  for(i=0;i<table.rows.length;i++){row=table.rows[i];date=dateValue(row[0])||String(row[0]||'').trim();actual=num(row[1]);best=num(row[2]);worst=num(row[3]);if(date&&(actual!==null||best!==null||worst!==null))out.push({date:date,actual:actual,stable:best,low:worst});}return out;}
 function startSheetSync(){
  sheetStatus(LANG==='th'?'กำลังอ่านข้อมูล':'loading');
- Promise.all([gvizJsonp(SHEET_LAB,'A1:I1000'),gvizJsonp(SHEET_EGFR,'G2:J1000')]).then(function(result){var records=readLabRows(gvizTable(result[0])),scenarios=readScenarioRows(gvizTable(result[1]));if(!records.length)throw new Error('LAB has no valid dated records');DB.records=records;if(scenarios.length)SHEET_SCENARIO_DATA=scenarios;try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}sheetReady=true;renderAll();sheetStatus((LANG==='th'?'ข้อมูล Google Sheet ล่าสุด: ':'Google Sheet latest: ')+dTxt(records[records.length-1].date),false);setPrintReady(true);})['catch'](function(){var fallback=last('med');sheetStatus((LANG==='th'?'เชื่อมต่อไม่สำเร็จ · ข้อมูลสำรอง ณ ':'Connection failed · cached data dated ')+(fallback&&fallback.date?dTxt(fallback.date):(LANG==='th'?'ไม่พบข้อมูล':'not available')),true);sheetReady=true;renderAll();setPrintReady(true);});
+ Promise.all([gvizJsonp(SHEET_LAB,'A1:I1000'),gvizJsonp(SHEET_EGFR,'G2:J1000')]).then(function(result){var records=readLabRows(gvizTable(result[0])),scenarios=readScenarioRows(gvizTable(result[1]));if(!records.length)throw new Error('LAB has no valid dated records');DB.records=mergeLabRecords(DB.records,records,true);normalizeMedicalDomains();if(scenarios.length)SHEET_SCENARIO_DATA=scenarios;try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}sheetReady=true;renderAll();sheetStatus((LANG==='th'?'ข้อมูล Google Sheet ล่าสุด: ':'Google Sheet latest: ')+dTxt(records[records.length-1].date),false);setPrintReady(true);})['catch'](function(){var fallback=last('med');sheetStatus((LANG==='th'?'เชื่อมต่อไม่สำเร็จ · ข้อมูลสำรอง ณ ':'Connection failed · cached data dated ')+(fallback&&fallback.date?dTxt(fallback.date):(LANG==='th'?'ไม่พบข้อมูล':'not available')),true);sheetReady=true;renderAll();setPrintReady(true);});
 }
 function syncSheetNow(){startSheetSync();}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}
