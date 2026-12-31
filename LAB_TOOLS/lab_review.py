@@ -171,7 +171,17 @@ def main() -> int:
             group = set_group_date(args.set_date[0], args.set_date[1])
             stats = apply_auto_verdicts(reassess=True, auto_approve=True)
             still_pending = any(item.get("id") == group["id"] for item in load_pending().get("groups", []))
-            if still_pending:
+            merged_target = next(
+                (
+                    item for item in load_approved()
+                    if any(h.get("from_id") == group["id"] for h in item.get("merge_history", []))
+                ),
+                None,
+            )
+            if merged_target:
+                print("กำหนดวันที่ %s = %s แล้ว · รวมเข้าบันทึกที่อนุมัติแล้ว %s โดยไม่สร้างรายการซ้ำ"
+                      % (group["id"], group["date"], merged_target.get("id")))
+            elif still_pending:
                 print("กำหนดวันที่ %s = %s แล้ว · ค่ายังไม่ผ่านหรือมีข้อขัดแย้ง ต้องประเมินเพิ่ม" % (group["id"], group["date"]))
             else:
                 print("กำหนดวันที่ %s = %s แล้ว · ผ่าน Auto Verdict และอนุมัติอัตโนมัติแล้ว" % (group["id"], group["date"]))
@@ -181,8 +191,13 @@ def main() -> int:
         if args.approve:
             result = approve_group(args.approve, note=args.note)
             result_move = result["move"]
-            print("อนุมัติ %s แล้ว · ย้าย %d ไฟล์ · ข้าม %d · ไม่พบไฟล์ %d"
-                  % (args.approve, len(result_move["moved"]), len(result_move["skipped"]), len(result_move["missing"])))
+            if result.get("merged"):
+                print("รวม %s เข้ากับรายการที่อนุมัติแล้ว %s · ย้าย %d ไฟล์ · ข้าม %d · ไม่พบไฟล์ %d"
+                      % (args.approve, result["group"].get("id"), len(result_move["moved"]),
+                         len(result_move["skipped"]), len(result_move["missing"])))
+            else:
+                print("อนุมัติ %s แล้ว · ย้าย %d ไฟล์ · ข้าม %d · ไม่พบไฟล์ %d"
+                      % (args.approve, len(result_move["moved"]), len(result_move["skipped"]), len(result_move["missing"])))
             print("ยังไม่มีการเขียน Google Sheet · ใช้ --publish เพื่อส่งออกข้อมูลที่อนุมัติ")
             return 0
         if args.reject:

@@ -733,6 +733,55 @@ def archive_non_core_groups() -> dict[str, Any]:
     return {"archived": archived_ids, "files_moved": moved_all}
 
 
+def _merge_group_into_approved(group: dict[str, Any], target: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+    """Merge a complementary panel into the already-approved visit for the same date."""
+    accepted = {
+        key: meta for key, meta in group.get("field_meta", {}).items()
+        if meta.get("accepted", True)
+    }
+    conflicts = []
+    for key, meta in accepted.items():
+        existing = target.get("field_meta", {}).get(key)
+        if existing and abs(float(existing["value"]) - float(meta["value"])) >= 1e-9:
+            conflicts.append(key)
+    if conflicts:
+        raise ValueError(
+            "ไม่สามารถรวมกับรายการที่อนุมัติแล้วได้ เพราะค่าขัดแย้งกัน: %s" % ", ".join(sorted(conflicts))
+        )
+    target_fields = target.setdefault("field_meta", {})
+    for meta in target_fields.values():
+        # An already-approved field remains accepted when another panel is merged in.
+        meta.setdefault("accepted", True)
+    for key, meta in accepted.items():
+        merge_field_candidates(target_fields, {key: dict(meta)})
+    target["source_files"] = sorted(set(target.get("source_files", [])) | set(group.get("source_files", [])))
+    target["source_hashes"] = sorted(set(target.get("source_hashes", [])) | set(group.get("source_hashes", [])))
+    target_details = target.setdefault("source_details", [])
+    seen_details = {(item.get("name"), item.get("sha256")) for item in target_details}
+    for item in group.get("source_details", []):
+        key = (item.get("name"), item.get("sha256"))
+        if key not in seen_details:
+            target_details.append(item)
+            seen_details.add(key)
+    target.setdefault("merge_history", []).append(
+        {
+            "from_id": group.get("id"),
+            "date": group.get("date"),
+            "fields": sorted(accepted),
+            "merged_at": now_iso(),
+        }
+    )
+    _refresh_group(target)
+    for image_hash in group.get("source_hashes", []):
+        entry = state.setdefault("files", {}).setdefault(image_hash, {})
+        entry["status"] = "MOVED"
+        entry["record_id"] = target.get("id")
+        entry["file_location"] = "LAB_VALID"
+        entry["merged_into"] = target.get("id")
+        entry["merged_at"] = now_iso()
+    return target
+
+
 def approve_group(
     record_id: str,
     note: str = "",
@@ -760,9 +809,25 @@ def approve_group(
             raise ValueError(
                 "พบรายการอื่นในวันและแผนกเดียวกัน (%s) กรุณาตรวจ/ปฏิเสธรายการซ้ำก่อนอนุมัติ" % other.get("id")
             )
-    for other in approved:
-        if other.get("date") == group.get("date") and other.get("department") == group.get("department"):
-            raise ValueError("มีรายการที่อนุมัติแล้วในวันและแผนกเดียวกัน (%s)" % other.get("id"))
+    target = next(
+        (
+            other for other in approved
+            if other.get("date") == group.get("date")
+            and other.get("department") == group.get("department")
+        ),
+        None,
+    )
+    if target is not None:
+        move_result = move_files_for_group(group, state)
+        target = _merge_group_into_approved(group, target, state)
+        pending["groups"] = [item for item in pending.get("groups", []) if item.get("id") != record_id]
+        save_json(APPROVED, approved)
+        save_json(PENDING, pending)
+        save_json(STATE, state)
+        log_line("MERGE %s -> %s date=%s fields=%d" % (
+            record_id, target.get("id"), group.get("date"), len(group.get("items", {}))
+        ))
+        return {"group": target, "move": move_result, "merged": True}
 
     group["status"] = "APPROVED"
     group["approved_at"] = now_iso()
@@ -843,9 +908,6 @@ def set_group_date(record_id: str, date_iso: str) -> dict[str, Any]:
     for other in pending.get("groups", []):
         if other.get("id") != record_id and other.get("date") == date_iso and other.get("department") == group.get("department"):
             raise ValueError("วันที่และแผนกซ้ำกับรายการ %s กรุณาอนุมัติ/ปฏิเสธรายการนั้นก่อน" % other.get("id"))
-    for other in approved:
-        if other.get("date") == date_iso and other.get("department") == group.get("department"):
-            raise ValueError("วันที่และแผนกซ้ำกับรายการที่อนุมัติแล้ว %s" % other.get("id"))
     group["date"] = date_iso
     group["date_kind"] = "reviewer"
     group["date_source"] = "manual-review"

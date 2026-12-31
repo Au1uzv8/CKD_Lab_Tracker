@@ -259,6 +259,25 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(entry["status"], "NON_CORE")
         self.assertEqual(entry["file_location"], "LAB_VALID")
 
+    def test_date_matching_existing_visit_merges_complementary_fields(self):
+        for name, payload in {"a.jpg": b"image-a", "b.jpg": b"image-b", "c.jpg": b"image-c"}.items():
+            (config.INBOX / name).write_bytes(payload)
+        with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
+            workflow.scan_inbox(auto_verdict=False)
+        first = [g for g in workflow.load_pending()["groups"] if g.get("date") == "2026-08-25"][0]
+        workflow.approve_group(first["id"])
+        waiting = [g for g in workflow.load_pending()["groups"] if g.get("date") is None][0]
+        workflow.set_group_date(waiting["id"], "2026-08-25")
+        with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
+            workflow.apply_auto_verdicts(reassess=True, auto_approve=True)
+        self.assertEqual(workflow.load_pending()["groups"], [])
+        approved = workflow.load_approved()
+        self.assertEqual(len(approved), 1)
+        self.assertEqual(sorted(approved[0]["items"]), ["cr", "egfr", "k", "na"])
+        self.assertEqual(len(approved[0]["merge_history"]), 1)
+        self.assertTrue((config.VALID / "c.jpg").exists())
+        self.assertFalse((config.INBOX / "c.jpg").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
