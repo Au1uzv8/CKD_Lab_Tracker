@@ -239,6 +239,72 @@ def merge_duplicate_groups(pending: dict[str, Any], state: dict[str, Any]) -> in
     return removed
 
 
+def _apply_batch_context_date(
+    pending: dict[str, Any],
+    batch_hashes: set[str],
+    candidates: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Use one reliable date from a same-day batch for all groups produced by that batch."""
+    allowed_kinds = {"report", "test", "service", "generic-date"}
+    usable = [
+        item for item in candidates
+        if item.get("date") and item.get("kind") in allowed_kinds
+    ]
+    if not usable:
+        return {"status": "no_date_evidence", "assigned": [], "conflicts": []}
+    top_score = max(item.get("score", 0) for item in usable)
+    top = [item for item in usable if item.get("score", 0) == top_score]
+    top_dates = sorted({item["date"] for item in top})
+    if len(top_dates) > 1:
+        return {
+            "status": "multiple_batch_dates",
+            "dates": top_dates,
+            "assigned": [],
+            "conflicts": [],
+        }
+    batch_date = top_dates[0]
+    evidence = next(item for item in top if item["date"] == batch_date)
+    assigned: list[str] = []
+    conflicts: list[str] = []
+    for group in pending.get("groups", []):
+        if not (set(group.get("source_hashes", [])) & batch_hashes):
+            continue
+        current = group.get("date")
+        if current and current != batch_date:
+            group["date_needs_review"] = True
+            group["batch_date"] = batch_date
+            group["batch_date_conflict"] = {"existing": current, "batch": batch_date}
+            conflicts.append(group.get("id"))
+            _refresh_group(group)
+            continue
+        if not current or group.get("date_needs_review"):
+            group["date"] = batch_date
+            group["date_kind"] = "batch_context"
+            group["date_source"] = "batch_context"
+            group["date_needs_review"] = False
+            group["date_ambiguous"] = False
+            group["batch_date_evidence"] = {
+                "date": batch_date,
+                "kind": evidence.get("kind"),
+                "score": evidence.get("score"),
+                "context": evidence.get("context"),
+                "line_index": evidence.get("line_index"),
+            }
+            assigned.append(group.get("id"))
+            _refresh_group(group)
+    return {
+        "status": "assigned" if assigned else ("conflict" if conflicts else "no_change"),
+        "batch_date": batch_date,
+        "evidence": {
+            "kind": evidence.get("kind"),
+            "context": evidence.get("context"),
+            "line_index": evidence.get("line_index"),
+        },
+        "assigned": assigned,
+        "conflicts": conflicts,
+    }
+
+
 def scan_inbox(recheck: bool = False, auto_verdict: bool = True) -> dict[str, Any]:
     """OCR new images and put drafts into a local review queue. No Sheet calls."""
     ensure_dirs()
@@ -259,6 +325,8 @@ def scan_inbox(recheck: bool = False, auto_verdict: bool = True) -> dict[str, An
     files = image_files()
     summary["inbox_files"] = len(files)
     errors: list[dict[str, str]] = []
+    batch_hashes: set[str] = set()
+    batch_candidates: list[dict[str, Any]] = []
     for index, path in enumerate(files, 1):
         try:
             image_hash = sha256_file(path)
@@ -285,6 +353,8 @@ def scan_inbox(recheck: bool = False, auto_verdict: bool = True) -> dict[str, An
             doc = read_image(path)
             draft = parse_document(doc.get("lines", []))
             summary["new_scanned"] += 1
+            batch_hashes.add(image_hash)
+            batch_candidates.extend(draft.get("date_candidates", []))
             if not draft.get("items"):
                 state["files"][image_hash] = {
                     "names": names,
@@ -337,6 +407,9 @@ def scan_inbox(recheck: bool = False, auto_verdict: bool = True) -> dict[str, An
             if entry.get("status") not in {"APPROVED", "MOVED"}:
                 entry["status"] = "PENDING"
 
+    summary["batch_context"] = _apply_batch_context_date(
+        pending, batch_hashes, batch_candidates
+    )
     state["runs"] = int(state.get("runs", 0)) + 1
     state["last_run_at"] = now_iso()
     summary["pending_groups"] = len(pending["groups"])
@@ -802,13 +875,6 @@ def approve_group(
     if group.get("date_needs_review"):
         raise ValueError("รายการ %s ยังมีวันที่ต้องตรวจสอบ กรุณาใช้ --set-date เพื่อยืนยัน" % record_id)
 
-    for other in pending.get("groups", []):
-        if other.get("id") == record_id:
-            continue
-        if other.get("date") == group.get("date") and other.get("department") == group.get("department"):
-            raise ValueError(
-                "พบรายการอื่นในวันและแผนกเดียวกัน (%s) กรุณาตรวจ/ปฏิเสธรายการซ้ำก่อนอนุมัติ" % other.get("id")
-            )
     target = next(
         (
             other for other in approved

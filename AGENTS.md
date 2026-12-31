@@ -15,6 +15,8 @@ Project-level instructions. User-level instructions still apply.
 - ไฟล์ใน `LAB_VALID` อาจยังไม่ถูกอนุมัติหากกลุ่มรอวันที่ ให้ยึด `pending.json`/`approved.json` เป็นสถานะจริง
 - เป้าหมาย OCR คือเส้นแนวโน้ม; ให้ใช้ `priority.py` โดย `P0_CORE` เท่านั้นที่บล็อก และข้ามข้อขัดแย้งของค่าลำดับรอง
 - กลุ่มที่ไม่มี `P0_CORE` ต้องเก็บถาวรใน `.lab_runtime/non_core.json` ไม่ค้างในคิวหลัก
+- ข้อมูลรอบเก่าถูก Archive และ Reset แล้ว อย่านำ Runtime หรือภาพจาก `archive_old` กลับมาใช้เป็นคิวปัจจุบัน
+- Batch ใหม่ทั้งหมดของวันเดียวกัน: ใช้ Batch Context ตาม `workflow.py`; ห้ามเหมารวมเมื่อพบหลายวันที่ไม่ตรงกัน
 - ห้ามใส่ Token, API URL, Service Account หรือข้อมูลผู้ป่วยจริงใน repo
 - ห้ามใช้ชื่อไฟล์หรือชื่อโฟลเดอร์เป็นวันที่ทางการแพทย์
 - Auto Verdict ต้องใช้ Context Score และ Crop Recheck ตาม `verdict.py`; ห้ามลดกฎเหลือใช้ OCR Confidence เดียว และห้ามเพิ่ม approve-all

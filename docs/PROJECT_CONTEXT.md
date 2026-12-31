@@ -9,6 +9,7 @@
 - หน้า CKD เดิมใน 9AU-PORTFOLIO ถูกเปลี่ยนเป็น redirect และลบ CSS/JS/Dataset เฉพาะ CKD ออกแล้ว โดยยังคง `app-icon.png` ที่ใช้ร่วมกับหน้าอื่น
 - หน้าเว็บยังใช้ Google Sheet ID เดิมและอ่านเฉพาะ `LAB` กับ `eGFR_Tracker` แบบ read-only
 - OCR นำร่องใช้ `context-verdict-v2` และ Auto Verdict แทนการตรวจค่าทุกค่าด้วยมนุษย์
+- ผู้ใช้เลือก Ignore ข้อมูลเก่าทั้งหมด ภาพ 195 ภาพและ Runtime เดิมถูก Archive และ Reset คิว/โฟลเดอร์ทำงานเป็น 0 แล้ว
 - ยังไม่มีการเขียน Google Sheet
 
 ## การตัดสินใจสำคัญ
@@ -27,6 +28,7 @@
 12. เฉพาะค่า `P0_CORE` ตาม `priority.py` ที่บล็อกคิว; ค่าลำดับรองข้ามข้อขัดแย้งได้
 13. กลุ่มที่ไม่มี `P0_CORE` ถูกเก็บถาวรใน `.lab_runtime/non_core.json` และไม่ค้างในคิวหลัก
 14. เมื่อกำหนดวันที่ให้ Panel ที่ตรงกับ Visit เดิม ระบบรวมฟิลด์เข้ากับ Visit ที่อนุมัติแล้ว ไม่สร้าง record ซ้ำ; ถ้าฟิลด์เดียวกันขัดแย้งจะหยุดและแจ้ง Error
+15. Batch ใหม่ทั้งหมดเป็นผลของวันเดียวกัน: ถ้าพบวันที่ชัดเจนในภาพใดภาพหนึ่ง ให้ใช้กับทุกกลุ่มใน Batch นั้น; ถ้าพบหลายวันที่ไม่ตรงกันจะไม่เหมารวม
 
 ## สถาปัตยกรรมปัจจุบัน
 
@@ -71,7 +73,9 @@ LAB_INBOX ──lab_scan.py──► OCR cache ──parser──► pending gro
 - กลุ่มที่ทุกค่าผ่านและวันที่ชัดเจนจะ Auto Approve; กลุ่มที่ไม่มีวันที่จะยังรอวันที่
 - ข้อขัดแย้งจริงที่ประเมินซ้ำแล้วยังไม่จบจะเป็น `UNRESOLVED` เท่านั้น
 
-## ผลปัจจุบัน
+## ผลรอบก่อน (Archived)
+
+ผลด้านล่างเป็นของรอบเก่าที่ถูก Ignore และ Archive แล้ว ไม่ใช่คิวปัจจุบัน สถานะทำงานปัจจุบันคือ `LAB_INBOX` ว่าง, `LAB_VALID` ว่าง, pending 0, approved 0 และ state files 0
 
 - 92 ค่าจาก Draft เดิมได้ `AUTO_ACCEPT` ทั้งหมด
 - ประเมิน Crop OCR ซ้ำ 4 ค่า และมี 1 ค่าที่แก้เป็นค่าที่ถูกต้องจากภาพ
@@ -83,6 +87,8 @@ LAB_INBOX ──lab_scan.py──► OCR cache ──parser──► pending gro
 - `UNRESOLVED` 0 ค่า
 - Google Sheet ยังไม่ถูกแก้ไข
 
+Archive ล่าสุดอยู่ที่ `.lab_runtime/archive_old/ignore_all_2026-12-31_092415/` และมี `MANIFEST.json` สำหรับตรวจย้อนหลัง
+
 ## Anchor Library
 
 - `LAB_TOOLS/anchors.py` เก็บ Hospital Context, General Range, Decimal Patterns, Unit, Source URLs และวันที่สืบค้น
@@ -91,7 +97,9 @@ LAB_INBOX ──lab_scan.py──► OCR cache ──parser──► pending gro
 
 ## สิ่งที่ต้องทำต่อ
 
-- กำหนดวันที่ 16 กลุ่มที่มีค่าหลักและยังรออยู่ ระบบจะ Auto Verdict และ Auto Approve ต่อเอง
+- รอ Batch ผล Lab วันเดียวกันชุดใหม่ใน `LAB_INBOX` แล้วรัน `lab_scan.py`
+- ใช้ Batch Context กำหนดวันที่ร่วมและ Context Verdict ตาม Priority
+- ตรวจหลายวันที่ไม่ตรงกันหากมีใน Batch อนาคต
 - ตรวจ `UNRESOLVED` หากมีในชุดข้อมูลอนาคต
 - ออกแบบ CKD Apps Script แยกและชีตพักเมื่อพร้อมเขียนกลับ
 - ขยาย parser ไปยังนัดหมาย ยา การวินิจฉัย และข้อมูลจักษุเมื่อมีภาพรองรับ

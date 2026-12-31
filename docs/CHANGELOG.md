@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2026-12-31 — Archive รอบเก่า, Reset ระบบ และ Batch Context
+
+- ตามการตัดสินใจแบบ A: Archive ข้อมูลเก่าทั้ง 195 ภาพ (INBOX 159 + VALID 36), Runtime, Cache, Export และไฟล์ Approved JS ไป `.lab_runtime/archive_old/ignore_all_2026-12-31_092415/`
+- Reset `LAB_INBOX`, `LAB_VALID`, `pending`, `approved`, `non_core`, `state` และไฟล์แสดงผล Approved เดิมเป็น 0 ทั้งหมด
+- เพิ่ม Batch Context: ถ้า Batch ใหม่มีวันที่ชัดเจนแม้ภาพเดียว ใช้กับทุกกลุ่มใน Batch; ถ้าพบหลายวันที่ไม่ตรงกันจะไม่เหมารวม
+- รองรับหลาย Panel ของวันที่เดียวกันโดยรวมเข้ากับ Visit เดียวและไม่ปฏิเสธเพราะมีรายการค้างวันเดียวกัน
+- เพิ่มชุดทดสอบเป็น 41 รายการ
+- ข้อมูลใน `PILOT_RESULT.md` ถูกระบุว่าเป็นผลรอบเก่า (Archived) ไม่ใช่คิวปัจจุบัน
+- ยังไม่มีการเขียน Google Sheet
+
 ## 2026-12-31 — รวม Panel เมื่อวันที่ตรงกับ Visit เดิม
 
 - `set_group_date` ไม่ปฏิเสธวันที่ที่ตรงกับ Visit ที่อนุมัติแล้ว แต่จะรวมฟิลด์ของ Panel เข้ากับ Visit เดิม

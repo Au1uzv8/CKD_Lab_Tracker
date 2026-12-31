@@ -38,6 +38,10 @@ def ocr_for_name(name: str) -> dict:
         ]
     elif name == "c.jpg":
         lines = [line("eGFR (EPI) 14.87 mL/min", 0), line("Creatinine 2.91 mg/dL", 1)]
+    elif name == "batch-k.jpg":
+        lines = [line("วันที่รายงานผล 25 สิงหาคม 2569", 0), line("Potassium 4.8 mmol/L", 1)]
+    elif name == "batch-egfr.jpg":
+        lines = [line("eGFR (EPI) 14.87 mL/min", 0)]
     else:
         lines = [line("Sodium", 0, 10), line("138 mmol/L", 0, 300)]
     return {"lines": lines, "seconds": 0.01, "engine": config.ENGINE_NAME}
@@ -75,11 +79,11 @@ class WorkflowTests(unittest.TestCase):
         config.ensure_dirs()
 
     def test_inbox_group_approve_publish_roundtrip(self):
-        for name, payload in {"a.jpg": b"image-a", "b.jpg": b"image-b", "c.jpg": b"image-c"}.items():
+        for name, payload in {"a.jpg": b"image-a", "b.jpg": b"image-b"}.items():
             (config.INBOX / name).write_bytes(payload)
         with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
             summary = workflow.scan_inbox(auto_verdict=False)
-        self.assertEqual(summary["with_fields"], 3)
+        self.assertEqual(summary["with_fields"], 2)
         self.assertEqual(summary["errors"], 0)
         pending = workflow.load_pending()
         # A and B share a date+department and become one visit with two source images.
@@ -87,12 +91,6 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(len(grouped), 1)
         self.assertEqual(len(grouped[0]["source_files"]), 2)
         self.assertEqual(grouped[0]["items"], {"k": 4.8, "na": 138.0})
-
-        # An undated group cannot be approved until a reviewer supplies a date.
-        undated = [g for g in pending["groups"] if g.get("date") is None]
-        self.assertEqual(len(undated), 1)
-        with self.assertRaises(ValueError):
-            workflow.approve_group(undated[0]["id"])
 
         approved = workflow.approve_group(grouped[0]["id"], note="synthetic test")
         self.assertEqual(len(approved["move"]["moved"]), 2)
@@ -145,34 +143,31 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(published["duplicates_skipped"], ["lab-dup"])
 
     def test_auto_verdict_approves_ready_visit_and_waits_for_missing_date(self):
-        for name, payload in {"a.jpg": b"image-a", "b.jpg": b"image-b", "c.jpg": b"image-c"}.items():
-            (config.INBOX / name).write_bytes(payload)
+        (config.INBOX / "c.jpg").write_bytes(b"image-c")
         with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
             summary = workflow.scan_inbox()
         auto = summary["auto_verdict"]
-        self.assertEqual(len(auto["auto_approved_groups"]), 1)
+        self.assertEqual(len(auto["auto_approved_groups"]), 0)
         self.assertEqual(auto["unresolved_fields"], 0)
-        self.assertEqual(auto["date_waiting_groups"], ["lab-002"])
+        self.assertEqual(auto["date_waiting_groups"], ["lab-001"])
         pending = workflow.load_pending()
         self.assertEqual(len(pending["groups"]), 1)
         waiting = pending["groups"][0]
         self.assertIsNone(waiting["date"])
         self.assertTrue(waiting["auto_value_ready"])
         self.assertEqual(waiting["value_verdicts"]["AUTO_ACCEPT"], 2)
-        self.assertTrue((config.VALID / "a.jpg").exists())
-        self.assertTrue((config.VALID / "b.jpg").exists())
         self.assertTrue((config.VALID / "c.jpg").exists())
         self.assertFalse((config.INBOX / "c.jpg").exists())
         self.assertEqual(auto["value_passed_files_moved"], ["c.jpg"])
         c_hash = workflow.sha256_file(config.VALID / "c.jpg")
         self.assertEqual(workflow.load_state()["files"][c_hash]["status"], "PENDING")
         self.assertEqual(workflow.load_state()["files"][c_hash]["file_location"], "LAB_VALID")
-        self.assertEqual(len(workflow.load_approved()), 1)
+        self.assertEqual(len(workflow.load_approved()), 0)
 
         workflow.set_group_date(waiting["id"], "2026-01-13")
         workflow.apply_auto_verdicts(reassess=True, auto_approve=True)
         self.assertEqual(workflow.load_pending()["groups"], [])
-        self.assertEqual(len(workflow.load_approved()), 2)
+        self.assertEqual(len(workflow.load_approved()), 1)
         self.assertEqual(workflow.load_state()["files"][c_hash]["status"], "MOVED")
 
     def test_context_verdict_reassesses_suspect_decimal_with_crop_ocr(self):
@@ -260,13 +255,17 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(entry["file_location"], "LAB_VALID")
 
     def test_date_matching_existing_visit_merges_complementary_fields(self):
-        for name, payload in {"a.jpg": b"image-a", "b.jpg": b"image-b", "c.jpg": b"image-c"}.items():
+        for name, payload in {"a.jpg": b"image-a", "b.jpg": b"image-b"}.items():
             (config.INBOX / name).write_bytes(payload)
         with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
             workflow.scan_inbox(auto_verdict=False)
         first = [g for g in workflow.load_pending()["groups"] if g.get("date") == "2026-08-25"][0]
         workflow.approve_group(first["id"])
-        waiting = [g for g in workflow.load_pending()["groups"] if g.get("date") is None][0]
+        (config.INBOX / "c.jpg").write_bytes(b"image-c")
+        with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
+            workflow.scan_inbox()
+        waiting = workflow.load_pending()["groups"][0]
+        self.assertIsNone(waiting["date"])
         workflow.set_group_date(waiting["id"], "2026-08-25")
         with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
             workflow.apply_auto_verdicts(reassess=True, auto_approve=True)
@@ -277,6 +276,34 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(len(approved[0]["merge_history"]), 1)
         self.assertTrue((config.VALID / "c.jpg").exists())
         self.assertFalse((config.INBOX / "c.jpg").exists())
+
+    def test_single_date_in_batch_is_applied_to_undated_panel_and_merged(self):
+        for name in ("batch-k.jpg", "batch-egfr.jpg"):
+            (config.INBOX / name).write_bytes(name.encode())
+        with patch.object(workflow, "read_image", side_effect=lambda path: ocr_for_name(Path(path).name)):
+            summary = workflow.scan_inbox()
+        batch = summary["batch_context"]
+        self.assertEqual(batch["status"], "assigned")
+        self.assertEqual(batch["batch_date"], "2026-08-25")
+        self.assertEqual(batch["assigned"], ["lab-001"])
+        approved = workflow.load_approved()
+        self.assertEqual(len(approved), 1)
+        self.assertEqual(approved[0]["date"], "2026-08-25")
+        self.assertEqual(sorted(approved[0]["items"]), ["egfr", "k"])
+        self.assertEqual(approved[0]["date_source"], "batch_context")
+        self.assertEqual(workflow.load_pending()["groups"], [])
+        self.assertTrue((config.VALID / "batch-k.jpg").exists())
+        self.assertTrue((config.VALID / "batch-egfr.jpg").exists())
+
+    def test_multiple_batch_dates_are_not_collapsed(self):
+        pending = {"groups": [{"id": "g1", "date": None, "source_hashes": ["h1"], "field_meta": {}}]}
+        candidates = [
+            {"date": "2026-08-25", "kind": "report", "score": 105, "context": "report A"},
+            {"date": "2026-05-12", "kind": "report", "score": 105, "context": "report B"},
+        ]
+        result = workflow._apply_batch_context_date(pending, {"h1"}, candidates)
+        self.assertEqual(result["status"], "multiple_batch_dates")
+        self.assertIsNone(pending["groups"][0]["date"])
 
 
 if __name__ == "__main__":

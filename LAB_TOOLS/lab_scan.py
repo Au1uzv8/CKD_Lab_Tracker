@@ -39,6 +39,15 @@ def main() -> int:
         print("คิวรอตรวจ: %d รายการ · กลุ่มซ้ำที่รวมแล้ว: %d" % (
             summary["pending_groups"], summary["duplicate_groups_merged"]
         ))
+        batch = summary.get("batch_context") or {}
+        if batch.get("status") == "assigned":
+            print("Batch Context: ใช้วันที่ %s กับ %d กลุ่ม" % (
+                batch.get("batch_date"), len(batch.get("assigned", []))
+            ))
+        elif batch.get("status") == "multiple_batch_dates":
+            print("Batch Context: พบหลายวันที่ไม่ตรงกัน (%s) จึงยังไม่เหมารวม" % ", ".join(batch.get("dates", [])))
+        elif batch.get("status") == "conflict":
+            print("Batch Context: พบวันที่ใน Batch ขัดกับวันที่ของบางกลุ่ม จึงยังไม่เหมารวม")
         auto = summary.get("auto_verdict") or {}
         if auto:
             print("Auto Verdict: ค่าผ่าน %d · ค่าติด unresolved %d · กลุ่มอนุมัติอัตโนมัติ %d · รอวันที่ %d"
