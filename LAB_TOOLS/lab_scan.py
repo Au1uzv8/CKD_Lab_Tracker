@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from workflow import scan_inbox  # noqa: E402
+from workflow import archive_unsupported_files, scan_inbox  # noqa: E402
 from lab_general import archive_general_processed, scan_general  # noqa: E402
 
 
@@ -26,9 +26,12 @@ def main() -> int:
     args = parser.parse_args()
     summary = scan_inbox(recheck=args.recheck, auto_verdict=not args.no_auto_verdict)
     general = None
+    unsupported = None
     if not args.no_general:
         general_result = scan_general()
         general_archive = archive_general_processed(general_result.get("screens_detail", []))
+        unsupported_archive = archive_unsupported_files()
+        unsupported = unsupported_archive.get("moved", [])
         general = {
             "files": general_result.get("files", 0),
             "screens": general_result.get("screens", {}),
@@ -38,6 +41,7 @@ def main() -> int:
             "diagnoses": general_result.get("diagnoses", 0),
             "allergies": general_result.get("allergies", 0),
             "files_moved_from_inbox": general_archive.get("moved", []),
+            "unsupported_moved_from_inbox": unsupported,
         }
         summary["general"] = general
     if args.json:
@@ -74,6 +78,8 @@ def main() -> int:
             print("General OCR: นัดหมายล่วงหน้า %d · ประวัติการรักษา %d · การวินิจฉัย %d · แพ้ยา %d · เก็บไฟล์ออกจาก INBOX %d"
                   % (general["upcoming_appointments"], general["visits"], general["diagnoses"],
                      general["allergies"], len(general["files_moved_from_inbox"])))
+            if unsupported:
+                print("ข้าม/เก็บภาพนอกขอบเขตออกจาก LAB_INBOX: %d ไฟล์" % len(unsupported))
         print("ยังไม่มีการเขียน Google Sheet")
         if summary.get("errors_detail"):
             for item in summary["errors_detail"]:

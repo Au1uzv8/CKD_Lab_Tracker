@@ -11,16 +11,16 @@ Project-level instructions. User-level instructions still apply.
 
 ## ข้อห้าม
 
-- ห้าม commit `Source/`, `LAB_INBOX/`, `LAB_VALID/`, `.lab_runtime/`, `assets/data/lab-ocr-approved.js`, `assets/data/ocr-general-approved.js`
+- ห้าม commit `Source/`, `LAB_INBOX/`, `LAB_VALID/`, `LAB_GENERAL_VALID/`, `LAB_UNSUPPORTED/`, `.lab_runtime/`, `assets/data/lab-ocr-approved.js`; `assets/data/ocr-general-approved.js` ได้รับอนุญาตให้เผยแพร่ตามคำสั่งผู้ใช้
 - ไฟล์ใน `LAB_VALID` อาจยังไม่ถูกอนุมัติหากกลุ่มรอวันที่ ให้ยึด `pending.json`/`approved.json` เป็นสถานะจริง
 - เป้าหมาย OCR คือเส้นแนวโน้ม; ให้ใช้ `priority.py` โดย `P0_CORE` เท่านั้นที่บล็อก และข้ามข้อขัดแย้งของค่าลำดับรอง
 - กลุ่มที่ไม่มี `P0_CORE` ต้องเก็บถาวรใน `.lab_runtime/non_core.json` ไม่ค้างในคิวหลัก
 - ข้อมูลรอบเก่าถูก Archive และ Reset แล้ว อย่านำ Runtime หรือภาพจาก `archive_old` กลับมาใช้เป็นคิวปัจจุบัน
 - Batch ใหม่ทั้งหมดของวันเดียวกัน: ใช้ Batch Context ตาม `workflow.py`; ห้ามเหมารวมเมื่อพบหลายวันที่ไม่ตรงกัน
 - General OCR (`general_parser.py`, `lab_general.py`) ใช้สำหรับนัดหมาย/การรักษา/การวินิจฉัย/แพ้ยา; ห้ามรวมผล Lab และ General เข้าด้วยกันโดยไม่ตั้งใจ
-- ข้อมูล General OCR ต้องอยู่ใน Local Runtime/Export และ `localStorage` ของเบราว์เซอร์เท่านั้น ห้าม Commit หรือเขียน Google Sheet
-- ภาพ General ที่รู้จักต้องถูกย้ายจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` หลังประมวลผล; `LAB_INBOX` ต้องว่างพร้อมรับ Batch ใหม่
-- ห้ามใส่ Token, API URL, Service Account หรือข้อมูลผู้ป่วยจริงใน repo
+- General OCR Export ถูก Commit และ Auto Load ขึ้นหน้าเว็บตามคำสั่งผู้ใช้ แต่ยังห้ามเขียน Google Sheet
+- ภาพ General ที่รู้จักต้องถูกย้ายจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` หลังประมวลผล; ภาพที่ข้ามไป `LAB_UNSUPPORTED`; `LAB_INBOX` ต้องว่างพร้อมรับ Batch ใหม่
+- ห้ามใส่ Token, API URL, Service Account หรือภาพต้นฉบับ/ไฟล์ Lab ใน repo; General appointment bridge เป็นข้อยกเว้นที่ผู้ใช้อนุมัติ
 - ห้ามใช้ชื่อไฟล์หรือชื่อโฟลเดอร์เป็นวันที่ทางการแพทย์
 - Auto Verdict ต้องใช้ Context Score และ Crop Recheck ตาม `verdict.py`; ห้ามลดกฎเหลือใช้ OCR Confidence เดียว และห้ามเพิ่ม approve-all
 - ห้ามใช้ Token ของ 9AU-PORTFOLIO กับข้อมูลสุขภาพ

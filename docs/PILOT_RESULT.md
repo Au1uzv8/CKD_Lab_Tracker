@@ -6,13 +6,12 @@
 
 ## Batch ปัจจุบัน (General OCR 31 ธันวาคม 2026)
 
-- `LAB_INBOX` มีภาพ medical record 5 ภาพ: การวินิจฉัย 1, รายละเอียดการรักษา 1, ประวัติ/นัดหมาย 1, แพ้ยา 1, นัดหมายล่วงหน้า 1
-- LAB Scanner พบ Lab fields 0 ค่า; ทั้ง 5 ภาพเป็น `NO_FIELDS`
-- General OCR พบ upcoming appointments 3 รายการ, visits 3 รายการ, diagnoses 1 รายการ และ allergies 2 รายการ
-- ข้อมูลถูกส่งออกเป็น Local Export และไฟล์สำหรับนำเข้าในหน้าเว็บ โดยไม่ Commit และไม่เขียน Google Sheet
+- รอบล่าสุดมีภาพใหม่ 4 ภาพ: หน้า General Record 2 ภาพ และภาพยานอกขอบเขต 2 ภาพ; LAB Scanner พบ Lab fields 0 ค่า
+- General OCR สะสม upcoming appointments 3 รายการ, visits 3 รายการ, diagnoses 2 รายการ และ allergies 2 รายการ
+- ข้อมูลถูกส่งออกเป็น Local Export และ `assets/data/ocr-general-approved.js` ถูก Commit/Auto Load ขึ้นหน้าเว็บตามคำสั่งผู้ใช้ โดยไม่เขียน Google Sheet
 - ตำแหน่งข้อมูล: `.lab_runtime/general.json` และ `.lab_runtime/export/general-approved.json`
-- ภาพทั้ง 5 ถูกย้ายออกจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` แล้ว; `LAB_INBOX` ว่างพร้อมรับ Batch ใหม่
-- เมื่อเปิดหน้าเว็บผ่าน `file:` หรือ `localhost` ระบบ Auto Load และบันทึกนัดหมายเข้าสู่ Dashboard
+- ภาพ General ที่ประมวลผลแล้วสะสม 7 ไฟล์ใน `LAB_GENERAL_VALID`; ภาพนอกขอบเขต 2 ไฟล์อยู่ใน `LAB_UNSUPPORTED`; `LAB_INBOX` ว่างพร้อมรับ Batch ใหม่
+- หน้าเว็บ Auto Load และบันทึกนัดหมายเข้าสู่ Dashboard จากทุกโดเมน รวมถึง GitHub Pages
 
 ## ขอบเขตและโมเดล
 

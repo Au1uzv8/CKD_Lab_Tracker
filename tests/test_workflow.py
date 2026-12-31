@@ -73,7 +73,7 @@ def ocr_secondary_only() -> dict:
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
         # Reset only this test's temporary runtime. Never touch the real project data.
-        for path in (config.INBOX, config.VALID, config.RUNTIME, _TEST_ROOT / "assets"):
+        for path in (config.INBOX, config.VALID, config.GENERAL_VALID, config.UNSUPPORTED, config.RUNTIME, _TEST_ROOT / "assets"):
             if path.exists():
                 shutil.rmtree(path)
         config.ensure_dirs()
@@ -304,6 +304,19 @@ class WorkflowTests(unittest.TestCase):
         result = workflow._apply_batch_context_date(pending, {"h1"}, candidates)
         self.assertEqual(result["status"], "multiple_batch_dates")
         self.assertIsNone(pending["groups"][0]["date"])
+
+    def test_scanned_unknown_file_is_moved_to_unsupported_not_left_in_inbox(self):
+        (config.INBOX / "unknown.jpg").write_bytes(b"image-unknown")
+        with patch.object(workflow, "read_image", return_value={"lines": [line("unknown content", 0)]}):
+            summary = workflow.scan_inbox(auto_verdict=False)
+        self.assertEqual(summary["no_fields"], 1)
+        self.assertTrue((config.INBOX / "unknown.jpg").exists())
+        result = workflow.archive_unsupported_files()
+        self.assertEqual(result["moved"], ["unknown.jpg"])
+        self.assertFalse((config.INBOX / "unknown.jpg").exists())
+        self.assertTrue((config.UNSUPPORTED / "unknown.jpg").exists())
+        entry = workflow.load_state()["files"][workflow.sha256_file(config.UNSUPPORTED / "unknown.jpg")]
+        self.assertEqual(entry["status"], "UNSUPPORTED_ARCHIVED")
 
 
 if __name__ == "__main__":

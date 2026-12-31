@@ -3,10 +3,10 @@ Source/
 LAB_INBOX/
 LAB_VALID/
 LAB_GENERAL_VALID/
+LAB_UNSUPPORTED/
 LAB_REJECTED/
 .lab_runtime/
 assets/data/lab-ocr-approved.js
-assets/data/ocr-general-approved.js
 app_db_payload.json
 
 # Secrets and machine-specific configuration

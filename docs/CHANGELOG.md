@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2026-12-31 — เผยแพร่นัดหมายอัตโนมัติและเคลียร์ Inbox รอบใหม่
+
+- ประมวลผลภาพใหม่ 4 ภาพใน `LAB_INBOX`: General Record 2 ภาพย้ายไป `LAB_GENERAL_VALID`; ภาพยานอกขอบเขต 2 ภาพย้ายไป `LAB_UNSUPPORTED`
+- `LAB_INBOX` กลับมาเป็น 0 ไฟล์หลังรอบใหม่
+- ตามคำสั่งผู้ใช้ ให้ Commit `assets/data/ocr-general-approved.js` และ Auto Load จากทุกโดเมน รวมถึง GitHub Pages
+- หน้าเว็บแสดง upcoming appointments 3 รายการโดยไม่ต้องกดนำเข้าซ้ำ
+- General OCR Merge ข้อมูลเดิมกับ Batch ใหม่; ปัจจุบันมี upcoming appointments 3, visits 3, diagnoses 2, allergies 2
+- Synthetic tests เพิ่มเป็น 48 รายการ
+- ยังไม่มีการเขียน Google Sheet
+
 ## 2026-12-31 — Auto Save นัดหมายและเคลียร์ภาพ General ออกจาก Inbox
 
 - เพิ่ม `GENERAL_VALID` และย้ายภาพ General OCR 5 ไฟล์จาก `LAB_INBOX` ไป `LAB_GENERAL_VALID`

@@ -41,6 +41,8 @@ def main() -> int:
             print("กลุ่มค่าลำดับรองที่ไม่มีค่าหลัก: %d กลุ่ม ถูกเก็บถาวรในเครื่องและไม่ค้างในคิว (ไม่นับเป็นตัวชี้วัดแนวโน้มหลัก)" % summary["non_core_groups"])
         if summary.get("general_archived_files"):
             print("General OCR ที่ประมวลผลแล้วใน LAB_GENERAL_VALID: %d ไฟล์" % summary["general_archived_files"])
+        if summary.get("unsupported_archived_files"):
+            print("ภาพนอกขอบเขตที่ข้ามแล้วใน LAB_UNSUPPORTED: %d ไฟล์" % summary["unsupported_archived_files"])
         print("สถานะ: ยังไม่มีการเขียน Google Sheet · ไฟล์ที่ไม่อยู่ในขอบเขตจะค้างใน INBOX ตามแบบ SLIP")
         if args.finalize:
             result = summary["finalize"]

@@ -25,7 +25,9 @@
 - [x] มีปุ่มนำเข้านัดหมายจาก OCR ในหน้าแอปและบันทึกลง localStorage
 - [x] ห้ามเขียนข้อมูล General OCR ลง Google Sheet ในรอบนี้
 - [x] ย้ายภาพ General ที่ประมวลผลแล้วออกจาก LAB_INBOX ไป LAB_GENERAL_VALID
-- [x] Auto Load นัดหมายในหน้าเว็บเมื่อเปิดจากเครื่อง (file/localhost)
+- [x] Auto Load นัดหมายในหน้าเว็บจากทุกโดเมน รวมถึง GitHub Pages
+- [x] อนุญาตให้ Commit/Publish General appointment bridge ตามคำสั่งผู้ใช้ โดยยังไม่เขียน Google Sheet
+- [x] ย้ายภาพนอกขอบเขตที่ตรวจแล้วไป LAB_UNSUPPORTED และเคลียร์ LAB_INBOX
 
 ## ฟังก์ชันที่ต้องรักษาไว้
 

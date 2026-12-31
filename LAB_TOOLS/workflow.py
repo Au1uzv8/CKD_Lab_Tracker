@@ -18,6 +18,7 @@ from config import (
     ROOT,
     RUNTIME,
     STATE,
+    UNSUPPORTED,
     VALID,
     ensure_dirs,
 )
@@ -806,6 +807,33 @@ def archive_non_core_groups() -> dict[str, Any]:
     return {"archived": archived_ids, "files_moved": moved_all}
 
 
+def archive_unsupported_files() -> dict[str, Any]:
+    """Move scanned NO_FIELDS images out of LAB_INBOX so the inbox is ready for a new batch."""
+    ensure_dirs()
+    state = load_state()
+    moved: list[str] = []
+    skipped: list[str] = []
+    for path in image_files():
+        image_hash = sha256_file(path)
+        entry = state.get("files", {}).get(image_hash)
+        if not entry or entry.get("status") != "NO_FIELDS":
+            continue
+        destination = UNSUPPORTED / path.name
+        if destination.exists():
+            if sha256_file(destination) == image_hash:
+                path.unlink()
+                skipped.append(path.name)
+                continue
+            destination = UNSUPPORTED / ("%s_%s" % (image_hash[:8], path.name))
+        shutil.move(str(path), str(destination))
+        moved.append(destination.name)
+        entry["status"] = "UNSUPPORTED_ARCHIVED"
+        entry["file_location"] = "LAB_UNSUPPORTED"
+        entry["unsupported_archived_at"] = now_iso()
+    save_json(STATE, state)
+    return {"moved": moved, "skipped": skipped}
+
+
 def _merge_group_into_approved(group: dict[str, Any], target: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
     """Merge a complementary panel into the already-approved visit for the same date."""
     accepted = {
@@ -1155,6 +1183,10 @@ def monitor_summary() -> dict[str, Any]:
         "general_archived_files": sum(
             1 for entry in known.values()
             if entry.get("status") == "GENERAL_ARCHIVED"
+        ),
+        "unsupported_archived_files": sum(
+            1 for entry in known.values()
+            if entry.get("status") == "UNSUPPORTED_ARCHIVED"
         ),
         "valid_files": len([p for p in VALID.iterdir() if p.is_file()]) if VALID.exists() else 0,
         "status_counts": counts,

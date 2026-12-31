@@ -1630,8 +1630,6 @@ function saveGeneralOCRToApp(silent){
  }
 }
 function autoLoadGeneralForApp(){
- var host=location.hostname||'';
- if(location.protocol!=='file:'&&host!=='localhost'&&host!=='127.0.0.1')return;
  var previous=document.getElementById('ocrGeneralAutoScript');
  if(previous&&previous.parentNode)previous.parentNode.removeChild(previous);
  var s=document.createElement('script');s.id='ocrGeneralAutoScript';s.async=true;

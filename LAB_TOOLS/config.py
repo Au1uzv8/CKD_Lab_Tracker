@@ -11,6 +11,7 @@ TOOLS = ROOT / "LAB_TOOLS"
 INBOX = ROOT / "LAB_INBOX"
 VALID = ROOT / "LAB_VALID"
 GENERAL_VALID = ROOT / "LAB_GENERAL_VALID"
+UNSUPPORTED = ROOT / "LAB_UNSUPPORTED"
 RUNTIME = ROOT / ".lab_runtime"
 OCR_CACHE = RUNTIME / "ocr_cache"
 EXPORT = RUNTIME / "export"
@@ -33,7 +34,7 @@ SCHEMA_VERSION = "lab-ocr-pilot-1"
 
 
 def ensure_dirs() -> None:
-    for path in (INBOX, VALID, GENERAL_VALID, TOOLS, RUNTIME, OCR_CACHE, EXPORT):
+    for path in (INBOX, VALID, GENERAL_VALID, UNSUPPORTED, TOOLS, RUNTIME, OCR_CACHE, EXPORT):
         path.mkdir(parents=True, exist_ok=True)
 
 

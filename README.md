@@ -16,7 +16,7 @@ Health Tracker สำหรับติดตามผลตรวจโรค�
 - ภาพต้นฉบับ PDF ไฟล์ OCR และผลลัพธ์ที่มีข้อมูลสุขภาพอยู่ใน `.gitignore` ทั้งหมด
 - ข้อมูลรอบเก่าทั้ง 195 ภาพถูก Archive ไป `.lab_runtime/archive_old/ignore_all_2026-12-31_092415/` แล้ว และ Reset คิว/โฟลเดอร์ทำงานให้ว่างเพื่อรอ Batch ใหม่
 - General OCR อ่านภาพนัดหมาย รายละเอียดการรักษา การวินิจฉัย และแพ้ยาได้แล้ว โดยพบนัดหมายล่วงหน้า 3 รายการจาก Batch ปัจจุบัน
-- ภาพ General OCR 5 ไฟล์ถูกย้ายออกจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` แล้ว; `LAB_INBOX` ว่างพร้อมรับ Batch ใหม่
+- ภาพ General OCR ที่ประมวลผลแล้ว 7 ไฟล์อยู่ใน `LAB_GENERAL_VALID`; ภาพยานอกขอบเขต 2 ไฟล์ถูกย้ายไป `LAB_UNSUPPORTED`; `LAB_INBOX` ว่างพร้อมรับ Batch ใหม่
 
 ## Context Verdict v2
 
@@ -83,6 +83,7 @@ Health Tracker สำหรับติดตามผลตรวจโรค�
 | `LAB_INBOX/` | ภาพใหม่ ภาพที่มีค่าติด unresolved และภาพ `NO_FIELDS` นอกขอบเขต (ไม่ commit) |
 | `LAB_VALID/` | ภาพที่ผ่านค่าทุกตัวแล้ว ไม่ว่าจะอนุมัติแล้วหรือยังรอวันที่ (ไม่ commit) |
 | `LAB_GENERAL_VALID/` | ภาพ General OCR ที่ประมวลผลแล้วและย้ายออกจาก Inbox (ไม่ commit) |
+| `LAB_UNSUPPORTED/` | ภาพที่ตรวจแล้วแต่ข้ามเพราะอยู่นอกขอบเขตความสำคัญ (ไม่ commit) |
 | `Source/` | ภาพ PDF และหลักฐาน Original (ไม่ commit) |
 | `.lab_runtime/` | state, cache, log, backup, archive ของกลุ่มนอกแนวโน้มหลัก และ export (ไม่ commit) |
 | `tests/` | ชุดทดสอบด้วยข้อมูลสังเคราะห์ ไม่มีข้อมูลสุขภาพจริง |
@@ -142,20 +143,16 @@ $py = "D:\DSH-HOME\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.e
 & $py "D:\#DEV_BOT\CKD\LAB_TOOLS\lab_general.py"
 ```
 
-ผลลัพธ์จะถูกบันทึกเป็นไฟล์ Local ที่ `.lab_runtime/general.json`, `.lab_runtime/export/general-approved.json` และ `assets/data/ocr-general-approved.js` โดยไม่เขียน Google Sheet
+ผลลัพธ์จะถูกบันทึกเป็น `.lab_runtime/general.json`, `.lab_runtime/export/general-approved.json` และ `assets/data/ocr-general-approved.js` โดยไม่เขียน Google Sheet ตามคำสั่งผู้ใช้ ไฟล์ `ocr-general-approved.js` ถูก Commit และเผยแพร่บน GitHub Pages เพื่อให้นัดหมายแสดงบนหน้าเว็บอัตโนมัติ
 
 การนำนัดหมายเข้าสู่แอป:
 
-1. เปิดหน้าเว็บ แล้วกด **นำเข้านัดหมายจาก OCR** ที่การ์ด “นัดหมายและเหตุการณ์ล่วงหน้า” หรือไปที่แท็บ **OCR นำร่อง**
-2. เลือกไฟล์ `.lab_runtime/export/general-approved.json`
-3. ระบบจะรวมนัดหมาย/เหตุการณ์ไว้ใน `localStorage` ของเบราว์เซอร์นั้น และแสดงการ์ดนัดหมายล่วงหน้า
-4. ถ้าต้องการโหลดไฟล์ Local ซ้ำ ให้ใช้ปุ่มในแท็บ OCR นำร่อง
+1. เปิดหน้าเว็บ ระบบจะโหลด `assets/data/ocr-general-approved.js` และรวมนัดหมาย/เหตุการณ์เข้าสู่ Dashboard และ `localStorage` ให้เอง
+2. หากต้องการนำเข้าไฟล์ชุดใหม่เอง ใช้ปุ่ม **นำเข้านัดหมายจาก OCR** ที่การ์ดนัดหมาย หรือปุ่มในแท็บ **OCR นำร่อง**
 
-เมื่อเปิดหน้าเว็บจากเครื่องนี้ (`file:` หรือ `localhost`) หน้าเว็บจะโหลด `assets/data/ocr-general-approved.js` และบันทึกนัดหมายเข้าสู่ `localStorage` ให้อัตโนมัติ หน้า GitHub Pages สาธารณะไม่มีไฟล์สุขภาพนี้ จึงต้องกดนำเข้า JSON หนึ่งครั้งต่อเบราว์เซอร์
+`lab_scan.py` จะเรียก General OCR ย้ายภาพประเภทนัดหมาย/การรักษา/การวินิจฉัย/แพ้ยาที่ประมวลผลแล้วออกจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` และย้ายภาพที่ข้ามไป `LAB_UNSUPPORTED` โดยอัตโนมัติ
 
-`lab_scan.py` จะเรียก General OCR และย้ายภาพประเภทนัดหมาย/การรักษา/การวินิจฉัย/แพ้ยาที่ประมวลผลแล้วออกจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` โดยอัตโนมัติ
-
-ข้อมูล General OCR ไม่ถูก Commit และไม่ถูกส่งขึ้น GitHub เพราะเป็นข้อมูลสุขภาพ
+ข้อมูล General OCR ถูกเผยแพร่ตามคำสั่งผู้ใช้ แต่ยังไม่มีการเขียน Google Sheet
 
 ## กฎของ Context Verdict
 
@@ -212,8 +209,7 @@ $node = "D:\DSH-HOME\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node
 
 ## แผนถัดไป
 
-1. นำเข้านัดหมายจาก OCR เข้าสู่เบราว์เซอร์ผ่านปุ่ม “นำเข้านัดหมายจาก OCR”
-2. รอ Batch ผล Lab ใหม่ทั้งหมดของวันเดียวกันใน `LAB_INBOX`
-3. รัน `lab_scan.py` ระบบจะใช้ Batch Context กำหนดวันที่ร่วม แล้วจึง Context Verdict ตาม Priority
-4. ถ้าพบหลายวันที่ไม่ตรงกัน ระบบจะไม่เหมารวมและรอตรวจวันที่
-5. เมื่อต้องการเชื่อมชีต ให้สร้าง Apps Script และ Token แยกสำหรับ CKD แล้วเขียนเฉพาะชีตพักก่อน
+1. รอ Batch ผล Lab ใหม่ทั้งหมดของวันเดียวกันใน `LAB_INBOX`
+2. รัน `lab_scan.py` ระบบจะใช้ Batch Context กำหนดวันที่ร่วม แล้วจึง Context Verdict ตาม Priority
+3. ถ้าพบหลายวันที่ไม่ตรงกัน ระบบจะไม่เหมารวมและรอตรวจวันที่
+4. เมื่อต้องการเชื่อมชีต ให้สร้าง Apps Script และ Token แยกสำหรับ CKD แล้วเขียนเฉพาะชีตพักก่อน

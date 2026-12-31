@@ -30,7 +30,8 @@
 13. กลุ่มที่ไม่มี `P0_CORE` ถูกเก็บถาวรใน `.lab_runtime/non_core.json` และไม่ค้างในคิวหลัก
 14. เมื่อกำหนดวันที่ให้ Panel ที่ตรงกับ Visit เดิม ระบบรวมฟิลด์เข้ากับ Visit ที่อนุมัติแล้ว ไม่สร้าง record ซ้ำ; ถ้าฟิลด์เดียวกันขัดแย้งจะหยุดและแจ้ง Error
 15. Batch ใหม่ทั้งหมดเป็นผลของวันเดียวกัน: ถ้าพบวันที่ชัดเจนในภาพใดภาพหนึ่ง ให้ใช้กับทุกกลุ่มใน Batch นั้น; ถ้าพบหลายวันที่ไม่ตรงกันจะไม่เหมารวม
-16. General OCR ต้องไม่เขียน Google Sheet และข้อมูลนัดหมาย/การวินิจฉัย/แพ้ยาที่เป็นข้อมูลสุขภาพห้าม Commit
+16. General OCR ต้องไม่เขียน Google Sheet; ไฟล์ `assets/data/ocr-general-approved.js` ได้รับอนุญาตให้ Commit และ Auto Load ขึ้นหน้าเว็บตามคำสั่งผู้ใช้
+17. ภาพที่ตรวจแล้วแต่อยู่นอกขอบเขตความสำคัญให้ย้ายไป `LAB_UNSUPPORTED` เพื่อเคลียร์ `LAB_INBOX`
 
 ## สถาปัตยกรรมปัจจุบัน
 
@@ -93,15 +94,13 @@ Archive ล่าสุดอยู่ที่ `.lab_runtime/archive_old/ignore
 
 ## Batch ปัจจุบัน (General OCR)
 
-- `LAB_INBOX` มีภาพหน้า medical record 5 ภาพ: การวินิจฉัย 1, รายละเอียดการรักษา 1, ประวัติ/นัดหมาย 1, แพ้ยา 1, นัดหมายล่วงหน้า 1
-- LAB Scanner พบ Lab fields 0 ค่า และบันทึกทั้ง 5 ภาพเป็น `NO_FIELDS`
-- General OCR พบ upcoming appointments 3 รายการ, visits 3 รายการ, diagnoses 1 รายการ และ allergies 2 รายการ
-- ไฟล์ Local: `.lab_runtime/general.json`, `.lab_runtime/export/general-approved.json`, `assets/data/ocr-general-approved.js`
-- หน้าเว็บมีปุ่ม “นำเข้านัดหมายจาก OCR” ที่การ์ดนัดหมาย และหน้าสรุป General OCR ในแท็บ OCR นำร่อง
-- การนำเข้าจะเก็บใน `DB.appointments`/`DB.visits`/`DB.encounters`/`DB.diagnoses`/`DB.allergies` และ `localStorage` ของเบราว์เซอร์นั้นเท่านั้น
-- ภาพ General OCR 5 ไฟล์ถูกย้ายออกจาก `LAB_INBOX` ไป `LAB_GENERAL_VALID` แล้ว; `LAB_INBOX` ว่างและพร้อมรับ Batch ใหม่
-- เมื่อเปิดผ่าน `file:` หรือ `localhost` หน้าเว็บจะ Auto Load General Export และรวมนัดหมายเข้าสู่ Dashboard อัตโนมัติ
-- `lab_scan.py` ประมวลผล General OCR ต่อจาก Lab และย้ายภาพ General ที่รู้จักออกจาก `LAB_INBOX` อัตโนมัติ
+- รอบล่าสุดมีภาพใหม่ 4 ภาพ: เป็นหน้า General Record 2 ภาพ และภาพยานอกขอบเขต 2 ภาพ (สัญญาณชีพ/รายการยา); ไม่พบ Lab fields
+- General OCR พบ upcoming appointments 3 รายการ, visits 3 รายการ, diagnoses 2 รายการ และ allergies 2 รายการ
+- ภาพ General ที่ประมวลผลแล้วสะสม 7 ไฟล์ใน `LAB_GENERAL_VALID`; ภาพนอกขอบเขต 2 ไฟล์อยู่ใน `LAB_UNSUPPORTED`; `LAB_INBOX` ว่าง
+- ไฟล์ `.lab_runtime/general.json`, `.lab_runtime/export/general-approved.json` และ `assets/data/ocr-general-approved.js`
+- หน้าเว็บ Auto Load `ocr-general-approved.js` จากทุกโดเมน และรวมเข้าสู่ `DB.appointments`/`DB.visits`/`DB.encounters`/`DB.diagnoses`/`DB.allergies` อัตโนมัติ
+- ปุ่มนำเข้า JSON ยังคงไว้สำหรับนำเข้าข้อมูลใหม่เอง
+- `lab_scan.py` ประมวลผล General OCR ต่อจาก Lab ย้ายไฟล์ที่รู้จักไป `LAB_GENERAL_VALID` และย้ายภาพนอกขอบเขตไป `LAB_UNSUPPORTED`
 
 ## Anchor Library
 
